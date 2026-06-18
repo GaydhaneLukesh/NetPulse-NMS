@@ -39,14 +39,26 @@ public class GatewayController {
 
     private ResponseEntity<?> executeRequest(String targetUrl, String method, Object body) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = new HttpEntity<>(body, headers);
-        
+
         try {
-            return restTemplate.exchange(targetUrl, HttpMethod.valueOf(method), entity, Object.class);
+            ResponseEntity<String> response = restTemplate.exchange(
+                    targetUrl,
+                    HttpMethod.valueOf(method),
+                    entity,
+                    String.class
+            );
+
+            return ResponseEntity.status(response.getStatusCode())
+                    .headers(response.getHeaders())
+                    .body(response.getBody());
+
         } catch (Exception ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Gateway Routing Error", "message", ex.getMessage()));
+                    .body(Map.of(
+                            "error", "Gateway Routing Error",
+                            "message", ex.getMessage()
+                    ));
         }
     }
 }

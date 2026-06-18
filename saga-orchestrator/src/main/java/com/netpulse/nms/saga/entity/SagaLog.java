@@ -17,7 +17,6 @@ import java.util.UUID;
 public class SagaLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Enumerated(EnumType.STRING)
