@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: southbound-simulator
+
+server:
+  port: 8083

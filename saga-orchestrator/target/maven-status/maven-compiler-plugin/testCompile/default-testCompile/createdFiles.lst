@@ -1,0 +1,2 @@
+com\netpulse\nms\saga\service\KafkaSagaOrchestratorTest.class
+com\netpulse\nms\saga\service\ResilientSouthboundClientTest.class

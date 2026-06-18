@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetPulse NMS - Core Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0f172a;
+            --bg-surface: rgba(30, 41, 59, 0.7);
+            --bg-card: rgba(15, 23, 42, 0.6);
+            --border-glow: rgba(56, 189, 248, 0.2);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --color-primary: #38bdf8;
+            --color-success: #34d399;
+            --color-warning: #fbbf24;
+            --color-danger: #f87171;
+            --color-terminal: #00ff66;
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            padding: 24px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at 10% 20%, rgba(15, 23, 42, 0.8) 0%, rgba(9, 15, 30, 0.9) 90%);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .logo-area h1 {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--color-success);
+            box-shadow: 0 0 10px var(--color-success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+            flex-grow: 1;
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .glass-panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--color-primary);
+            border-bottom: 1px solid var(--border-glow);
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        input[type="text"], textarea {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #38bdf8 0%, #4f46e5 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .content-area {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .device-grid-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            color: var(--text-muted);
+            font-weight: 500;
+            padding: 12px 16px;
+            border-bottom: 2px solid var(--border-glow);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-badge.active {
+            background: rgba(52, 211, 153, 0.15);
+            color: var(--color-success);
+            border: 1px solid rgba(52, 211, 153, 0.3);
+        }
+
+        .status-badge.unreachable {
+            background: rgba(248, 113, 113, 0.15);
+            color: var(--color-danger);
+            border: 1px solid rgba(248, 113, 113, 0.3);
+        }
+
+        .status-badge.pending {
+            background: rgba(251, 191, 36, 0.15);
+            color: var(--color-warning);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+        }
+
+        .metric-pulse {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .metric-bar {
+            width: 60px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .metric-progress {
+            height: 100%;
+            background: var(--color-primary);
+            border-radius: 3px;
+            transition: width 0.5s ease-in-out;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 20px;
+        }
+
+        .switch input { 
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #475569;
+            transition: .4s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--color-danger);
+        }
+
+        input:focus + .slider {
+            box-shadow: 0 0 1px var(--color-danger);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(14px);
+        }
+
+        .terminal-panel {
+            background: #020617 !important;
+            border: 1px solid #1e293b !important;
+            font-family: var(--font-mono);
+            display: flex;
+            flex-direction: column;
+            height: 250px;
+        }
+
+        .terminal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+
+        .terminal-stream {
+            flex-grow: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            padding-right: 4px;
+        }
+
+        .log-entry {
+            line-height: 1.5;
+            word-break: break-all;
+        }
+
+        .log-time {
+            color: #64748b;
+        }
+
+        .log-tag {
+            font-weight: 500;
+        }
+
+        .log-tag.system { color: var(--color-primary); }
+        .log-tag.ne-status { color: var(--color-success); }
+        .log-tag.metrics { color: var(--color-warning); }
+        .log-tag.saga { color: #818cf8; }
+        .log-tag.outbox { color: #c084fc; }
+
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-container input {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <h1>🌐 NetPulse NMS <span>Core</span></h1>
+        </div>
+        <div class="system-status">
+            <span class="status-dot"></span>
+            Live Event Stream Connected
+        </div>
+    </header>
+
+    <main>
+        <!-- Sidebar Controls -->
+        <div class="sidebar">
+            <!-- Subnet Discovery Scan -->
+            <div class="glass-panel">
+                <div class="panel-title">
+                    <span>Subnet Scanner</span>
+                </div>
+                <div class="form-group">
+                    <label for="subnetInput">Target Subnet CIDR</label>
+                    <input type="text" id="subnetInput" value="192.168.1.0/29" placeholder="e.g. 192.168.1.0/29">
+                </div>
+                <button class="btn" id="btnScan" onclick="triggerScan()">
+                    🚀 Scan Network Range
+                </button>
+            </div>
+
+            <!-- Global Configuration Bulk Saga -->
+            <div class="glass-panel">
+                <div class="panel-title">
+                    <span>Bulk Saga Provisioning</span>
+                </div>
+                <div class="form-group">
+                    <label for="newConfigText">New Config Payload (JSON/Text)</label>
+                    <textarea id="newConfigText">ntp server 10.0.0.1 prefer</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="rollbackConfigText">Compensating Rollback Config</label>
+                    <textarea id="rollbackConfigText">no ntp server 10.0.0.1</textarea>
+                </div>
+                <button class="btn" id="btnPush" onclick="triggerSaga()">
+                    ⚡ Push Config Saga
+                </button>
+            </div>
+        </div>
+
+        <!-- Content Grid & Inventory -->
+        <div class="content-area">
+            <div class="glass-panel" style="flex-grow: 1;">
+                <div class="panel-title">
+                    <span>Network Elements Inventory</span>
+                    <button class="btn" style="padding: 6px 12px; font-size: 12px;" onclick="loadElements()">🔄 Refresh</button>
+                </div>
+                <div class="device-grid-container">
+                    <table id="deviceTable">
+                        <thead>
+                            <tr>
+                                <th>Select</th>
+                                <th>Device Name</th>
+                                <th>IP Address</th>
+                                <th>Vendor</th>
+                                <th>Software</th>
+                                <th>Status</th>
+                                <th>CPU Usage</th>
+                                <th>Mem Usage</th>
+                                <th>Inject Failure</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="9" style="text-align: center; color: var(--text-muted);">No discovered elements yet. Run a subnet scan.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Terminal Logging Panel -->
+    <div class="glass-panel terminal-panel">
+        <div class="terminal-header">
+            <span>LIVE EVENT STREAM TERMINAL (SSE HUB)</span>
+            <span style="cursor: pointer; color: var(--color-danger);" onclick="clearLogs()">Clear Console</span>
+        </div>
+        <div class="terminal-stream" id="logStream">
+            <div class="log-entry"><span class="log-time">[System]</span> Initializing console listener... ready.</div>
+        </div>
+    </div>
+
+    <script>
+        const discoveryBaseUrl = 'http://localhost:8081';
+        const sagaBaseUrl = 'http://localhost:8082';
+        const simulatorBaseUrl = 'http://localhost:8083';
+
+        // Connect to SSE event hub on discovery-service (Port 8081)
+        const eventSource = new EventSource(`${discoveryBaseUrl}/api/v1/streams/events`);
+
+        eventSource.addEventListener('connected', (event) => {
+            appendLog('system', event.data);
+        });
+
+        eventSource.addEventListener('log', (event) => {
+            // Event format: [CATEGORY] message
+            const rawData = event.data;
+            const match = rawData.match(/^\[(.*?)\] (.*)$/);
+            if (match) {
+                const category = match[1].toLowerCase();
+                const text = match[2];
+                appendLog(category, text);
+                
+                // Refresh list on status updates or metrics
+                if (category === 'ne-status' || category === 'metrics') {
+                    loadElements();
+                }
+            } else {
+                appendLog('system', rawData);
+            }
+        });
+
+        eventSource.onerror = (err) => {
+            console.error("SSE stream error", err);
+            appendLog('system', 'Connection to SSE stream interrupted. Reconnecting...');
+        };
+
+        function appendLog(category, message) {
+            const stream = document.getElementById('logStream');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const timeStr = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="log-time">[${timeStr}]</span> <span class="log-tag ${category}">[${category.toUpperCase()}]</span> ${message}`;
+            
+            stream.appendChild(entry);
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('logStream').innerHTML = '';
+        }
+
+        // Trigger Discovery Subnet Scan (Routed via Port 8080 or direct to Port 8081)
+        function triggerScan() {
+            const subnet = document.getElementById('subnetInput').value;
+            appendLog('system', `Sending scan request for subnet: ${subnet}`);
+            
+            fetch(`${discoveryBaseUrl}/api/v1/discovery/scan?subnet=${encodeURIComponent(subnet)}`, {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                appendLog('system', `Scan queued successfully. Job ID: ${data.jobId}`);
+                loadElements();
+            })
+            .catch(err => {
+                appendLog('system', `Scan failed: ${err.message}`);
+            });
+        }
+
+        // Load Discovered Network Elements from Port 8081
+        function loadElements() {
+            fetch(`${discoveryBaseUrl}/api/v1/discovery/elements`)
+            .then(res => res.json())
+            .then(devices => {
+                const tbody = document.querySelector('#deviceTable tbody');
+                tbody.innerHTML = '';
+                
+                if (devices.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--text-muted);">No discovered elements yet. Run a subnet scan.</td></tr>`;
+                    return;
+                }
+
+                devices.forEach(dev => {
+                    const row = document.createElement('tr');
+                    
+                    const isChecked = dev.status === 'ACTIVE' ? '' : 'disabled';
+                    const statusClass = dev.status.toLowerCase();
+                    
+                    const cpu = dev.cpuUsage !== null ? dev.cpuUsage : 0;
+                    const mem = dev.memoryUsage !== null ? dev.memoryUsage : 0;
+
+                    row.innerHTML = `
+                        <td>
+                            <input type="checkbox" name="selectedDevices" value="${dev.id}" ${isChecked}>
+                        </td>
+                        <td><strong>${dev.name}</strong></td>
+                        <td><code>${dev.ipAddress}</code></td>
+                        <td>${dev.vendor}</td>
+                        <td><span style="color: var(--text-muted);">${dev.softwareVersion || 'N/A'}</span></td>
+                        <td>
+                            <span class="status-badge ${statusClass}">${dev.status}</span>
+                        </td>
+                        <td>
+                            <div class="metric-pulse">
+                                <span style="font-size:12px; width:30px; font-weight:500;">${cpu}%</span>
+                                <div class="metric-bar"><div class="metric-progress" style="width: ${cpu}%;"></div></div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="metric-pulse">
+                                <span style="font-size:12px; width:30px; font-weight:500;">${mem}%</span>
+                                <div class="metric-bar"><div class="metric-progress" style="width: ${mem}%; background-color:#a855f7;"></div></div>
+                            </div>
+                        </td>
+                        <td>
+                            <label class="switch">
+                                <input type="checkbox" onchange="toggleFailure('${dev.id}', this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            })
+            .catch(err => {
+                console.error("Failed to load elements", err);
+            });
+        }
+
+        // Toggle Southbound Switch failure injection
+        function toggleFailure(elementId, inject) {
+            fetch(`${simulatorBaseUrl}/api/v1/simulator/inject-failure?elementId=${elementId}&inject=${inject}`, {
+                method: 'POST'
+            })
+            .then(() => {
+                appendLog('system', `Failure injection for device ${elementId} set to: ${inject}`);
+            })
+            .catch(err => {
+                appendLog('system', `Failed to inject failure: ${err.message}`);
+            });
+        }
+
+        // Trigger Configuration Saga Bulk Push (Routed to Port 8082)
+        function triggerSaga() {
+            const selected = Array.from(document.querySelectorAll('input[name="selectedDevices"]:checked'))
+                .map(cb => cb.value);
+            
+            if (selected.length === 0) {
+                alert("Please select at least one ACTIVE device to apply configuration.");
+                return;
+            }
+
+            const newConfig = document.getElementById('newConfigText').value;
+            const rollbackConfig = document.getElementById('rollbackConfigText').value;
+
+            appendLog('system', `Initiating Bulk Config Saga on ${selected.length} elements...`);
+
+            fetch(`${sagaBaseUrl}/api/v1/config/push`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    elementIds: selected,
+                    newConfig: newConfig,
+                    rollbackConfig: rollbackConfig
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                appendLog('system', `Saga orchestrated! Status: ${data.status}, Saga ID: ${data.sagaId}`);
+            })
+            .catch(err => {
+                appendLog('system', `Saga trigger failed: ${err.message}`);
+            });
+        }
+
+        // Initial Load
+        loadElements();
+    </script>
+</body>
+</html>

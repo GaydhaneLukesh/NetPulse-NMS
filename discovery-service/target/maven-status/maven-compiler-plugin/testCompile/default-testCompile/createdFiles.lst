@@ -1,0 +1,7 @@
+com\netpulse\nms\service\NetworkProbeServiceTest$TestNetworkProbeService.class
+com\netpulse\nms\util\SubnetUtilityTest.class
+com\netpulse\nms\service\NetworkProbeServiceTest.class
+com\netpulse\nms\service\ScheduledMetricsPollerTest.class
+com\netpulse\nms\controller\DiscoveryControllerTest.class
+com\netpulse\nms\NmsCoreApplicationTests.class
+com\netpulse\nms\service\DiscoveryServiceTest.class
