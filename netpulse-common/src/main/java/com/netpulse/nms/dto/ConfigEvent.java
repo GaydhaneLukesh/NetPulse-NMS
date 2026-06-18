@@ -1,4 +1,4 @@
-package com.netpulse.nms.saga.dto;
+package com.netpulse.nms.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,6 +17,6 @@ public class ConfigEvent implements Serializable {
 
     private UUID sagaId;
     private UUID elementId;
-    private String commandType; // APPLY_CONFIG, ROLLBACK
+    private String commandType;
     private String payload;
 }

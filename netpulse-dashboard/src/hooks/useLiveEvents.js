@@ -10,6 +10,57 @@ function parseLogEvent(rawData) {
   return { category: 'system', message: rawData };
 }
 
+function safeJsonParse(value) {
+  try {
+    return JSON.parse(value);
+  } catch (error) {
+    return null;
+  }
+}
+
+function normalizeSagaLog(message) {
+  const prefixes = [
+    { prefix: 'Command event: ', kind: 'command' },
+    { prefix: 'Acknowledgment event: ', kind: 'ack' },
+    { prefix: 'Rollback event: ', kind: 'rollback' },
+  ];
+
+  for (const { prefix, kind } of prefixes) {
+    if (!message.startsWith(prefix)) {
+      continue;
+    }
+
+    const payload = safeJsonParse(message.slice(prefix.length));
+
+    if (kind === 'command' && payload) {
+      return {
+        category: 'saga',
+        message: `Dispatching ${payload.commandType || 'CONFIG'} command for element ${payload.elementId} (saga ${payload.sagaId}).`,
+      };
+    }
+
+    if (kind === 'ack' && payload) {
+      return {
+        category: payload.success ? 'saga-success' : 'saga-failure',
+        message: payload.success
+          ? `Success: configuration applied on element ${payload.elementId} for saga ${payload.sagaId}.`
+          : `Failure: configuration rejected on element ${payload.elementId} for saga ${payload.sagaId}${payload.errorMessage ? ` - ${payload.errorMessage}` : ''}.`,
+      };
+    }
+
+    if (kind === 'rollback' && payload) {
+      return {
+        category: 'saga',
+        message: `Rollback dispatched for element ${payload.elementId} (saga ${payload.sagaId}).`,
+      };
+    }
+
+    return { category: 'saga', message };
+  }
+
+  return { category: 'saga', message };
+}
+
 export function useLiveEvents({ onEvent } = {}) {
   const [logs, setLogs] = useState([
     { id: crypto.randomUUID(), time: new Date(), category: 'system', message: 'Initializing console listener...' },
@@ -45,8 +96,9 @@ export function useLiveEvents({ onEvent } = {}) {
 
     eventSource.addEventListener('log', (event) => {
       const { category, message } = parseLogEvent(event.data);
-      addLog(category, message);
-      onEventRef.current?.(category, message);
+      const normalized = category === 'saga' ? normalizeSagaLog(message) : { category, message };
+      addLog(normalized.category, normalized.message);
+      onEventRef.current?.(normalized.category, normalized.message);
     });
 
     eventSource.onerror = () => {

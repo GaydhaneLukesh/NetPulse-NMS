@@ -4,9 +4,14 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.UUID;
 
 @Slf4j
@@ -19,13 +24,26 @@ public class ResilientSouthboundClient {
     @CircuitBreaker(name = "southboundClient")
     @Retry(name = "southboundClient", fallbackMethod = "handleFallback")
     public boolean sendCommand(UUID elementId, String ipAddress, String command, String payload) {
-        String url = "http://localhost:8083/api/v1/simulator/apply?elementId=" + elementId 
-                + "&command=" + command 
-                + "&payload=" + payload;
-        
-        log.info("Pushing outbound payload to mock switch [{}]: URL: {}", ipAddress, url);
-        String response = restTemplate.getForObject(url, String.class);
-        return "SUCCESS".equalsIgnoreCase(response);
+        URI uri = UriComponentsBuilder
+                .fromHttpUrl("http://localhost:8083/api/v1/simulator/apply")
+                .queryParam("elementId", elementId)
+                .queryParam("command", command)
+                .queryParam("payload", payload)
+                .build()
+                .encode()
+                .toUri();
+
+        log.info("Pushing outbound payload to mock switch [{}]: URL: {}", ipAddress, uri);
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                uri,
+                HttpMethod.GET,
+                HttpEntity.EMPTY,
+                String.class
+        );
+
+        return response.getStatusCode().is2xxSuccessful()
+                && "SUCCESS".equalsIgnoreCase(response.getBody());
     }
 
     public boolean handleFallback(UUID elementId, String ipAddress, String command, String payload, Throwable ex) {

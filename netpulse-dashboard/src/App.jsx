@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, Globe } from 'lucide-react';
+import ErrorBoundary from './components/ErrorBoundary';
 import SubnetScanner from './components/SubnetScanner';
 import BulkProvisioning from './components/BulkProvisioning';
 import NetworkInventory from './components/NetworkInventory';
@@ -35,7 +36,7 @@ function App() {
 
   const handleStreamEvent = useCallback(
     (category) => {
-      if (category === 'ne-status' || category === 'metrics') {
+      if (category === 'ne-status' || category === 'metrics' || category === 'saga-success' || category === 'saga-failure') {
         loadElements();
       }
     },
@@ -84,8 +85,9 @@ function App() {
   };
 
   return (
-    <div className="dashboard-container">
-      <header>
+    <ErrorBoundary>
+      <div className="dashboard-container">
+        <header>
         <h1>
           <Globe size={28} />
           NetPulse NMS Core
@@ -119,8 +121,9 @@ function App() {
         </section>
       </main>
 
-      <LogTerminal logs={logs} connected={connected} onClear={clearLogs} />
-    </div>
+        <LogTerminal logs={logs} connected={connected} onClear={clearLogs} />
+      </div>
+    </ErrorBoundary>
   );
 }
 

@@ -18,7 +18,7 @@ export default function LogTerminal({ logs, connected, onClear }) {
       <div className="terminal-header">
         <span>
           LIVE EVENT STREAM TERMINAL (SSE HUB)
-          {connected ? ' — Connected' : ' — Reconnecting'}
+          {connected ? ' - Connected' : ' - Reconnecting'}
         </span>
         <button
           type="button"
@@ -45,7 +45,7 @@ export default function LogTerminal({ logs, connected, onClear }) {
             <div key={log.id} className="log-entry">
               <span className="log-time">[{formatTime(log.time)}]</span>
               <span className={`log-tag ${log.category}`}>
-                [{log.category.toUpperCase()}]
+                [{log.category.toUpperCase().replace(/-/g, ' ')}]
               </span>
               {log.message}
             </div>

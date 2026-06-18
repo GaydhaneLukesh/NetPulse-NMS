@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @CrossOrigin(origins = "*")
 public class SimulatorController {
 
-    private final Map<UUID, Boolean> failureInjectors = new ConcurrentHashMap<>();
+    private static final Map<UUID, Boolean> failureInjectors = new ConcurrentHashMap<>();
 
     @GetMapping("/apply")
     public ResponseEntity<String> applyConfig(
@@ -28,7 +28,8 @@ public class SimulatorController {
         Thread.sleep(150);
 
         // Check if user has explicitly injected failure for testing rollback
-        if (Boolean.TRUE.equals(failureInjectors.get(elementId))) {
+        boolean failureInjected = Boolean.TRUE.equals(failureInjectors.get(elementId));
+        if (failureInjected) {
             log.warn("Simulator applying configuration on element [{}] failed (INJECTED_FAILURE).", elementId);
             return ResponseEntity.internalServerError().body("FAILURE");
         }

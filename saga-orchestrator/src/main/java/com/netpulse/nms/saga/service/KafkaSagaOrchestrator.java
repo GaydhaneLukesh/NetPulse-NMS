@@ -1,7 +1,7 @@
 package com.netpulse.nms.saga.service;
 
-import com.netpulse.nms.saga.dto.ConfigEvent;
-import com.netpulse.nms.saga.dto.ConfigEventAck;
+import com.netpulse.nms.dto.ConfigEvent;
+import com.netpulse.nms.dto.ConfigEventAck;
 import com.netpulse.nms.saga.entity.SagaLog;
 import com.netpulse.nms.saga.entity.SagaStep;
 import com.netpulse.nms.saga.enums.SagaStatus;

@@ -2,8 +2,16 @@ import { useState } from 'react';
 import { Rocket } from 'lucide-react';
 
 export default function SubnetScanner({ onLog, onScanComplete }) {
-  const [subnet, setSubnet] = useState('192.168.1.0/29');
+  const [subnet, setSubnet] = useState(() => {
+    return localStorage.getItem('netpulse_lastSubnet') || '';
+  });
   const [loading, setLoading] = useState(false);
+
+  const handleSubnetChange = (e) => {
+    const value = e.target.value;
+    setSubnet(value);
+    localStorage.setItem('netpulse_lastSubnet', value);
+  };
 
   const handleScan = async () => {
     setLoading(true);
@@ -33,8 +41,8 @@ export default function SubnetScanner({ onLog, onScanComplete }) {
           type="text" 
           id="subnetInput" 
           value={subnet} 
-          onChange={(e) => setSubnet(e.target.value)}
-          placeholder="e.g. 192.168.1.0/29" 
+          onChange={handleSubnetChange}
+          placeholder="e.g. 192.168.1.0/24" 
         />
       </div>
       <button 

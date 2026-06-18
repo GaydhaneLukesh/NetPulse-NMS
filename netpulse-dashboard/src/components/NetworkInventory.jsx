@@ -1,4 +1,6 @@
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw } from 'lucide-react';
+import DeviceTableSkeleton from './DeviceTableSkeleton';
 
 function StatusBadge({ status }) {
   const normalized = (status || 'pending').toLowerCase();
@@ -28,6 +30,57 @@ export default function NetworkInventory({
   onToggleFailure,
   onRefresh,
 }) {
+  const pageSize = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(devices.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, totalPages));
+  }, [totalPages]);
+
+  const paginatedDevices = useMemo(() => {
+    const start = (safeCurrentPage - 1) * pageSize;
+    return devices.slice(start, start + pageSize);
+  }, [devices, safeCurrentPage]);
+
+  const visiblePages = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const windowSize = 5;
+    const halfWindow = Math.floor(windowSize / 2);
+    let start = Math.max(2, safeCurrentPage - halfWindow);
+    let end = Math.min(totalPages - 1, start + windowSize - 1);
+    start = Math.max(2, end - windowSize + 1);
+
+    const pages = [1];
+
+    if (start > 2) {
+      pages.push('ellipsis-start');
+    }
+
+    for (let page = start; page <= end; page += 1) {
+      pages.push(page);
+    }
+
+    if (end < totalPages - 1) {
+      pages.push('ellipsis-end');
+    }
+
+    pages.push(totalPages);
+    return pages;
+  }, [safeCurrentPage, totalPages]);
+
+  const goToPage = (page) => {
+    setCurrentPage(Math.min(Math.max(page, 1), totalPages));
+  };
+
+  const firstItem = devices.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
+  const lastItem = Math.min(safeCurrentPage * pageSize, devices.length);
+
   return (
     <div className="glass-panel" style={{ flexGrow: 1 }}>
       <div className="panel-title">
@@ -45,7 +98,18 @@ export default function NetworkInventory({
       </div>
 
       <div className="device-grid-container">
-        <table>
+        <table className="device-table">
+          <colgroup>
+            <col className="col-select" />
+            <col className="col-device" />
+            <col className="col-ip" />
+            <col className="col-vendor" />
+            <col className="col-software" />
+            <col className="col-status" />
+            <col className="col-cpu" />
+            <col className="col-mem" />
+            <col className="col-failure" />
+          </colgroup>
           <thead>
             <tr>
               <th>Select</th>
@@ -54,20 +118,22 @@ export default function NetworkInventory({
               <th>Vendor</th>
               <th>Software</th>
               <th>Status</th>
-              <th>CPU Usage</th>
-              <th>Mem Usage</th>
+              <th>CPU</th>
+              <th>Mem</th>
               <th>Inject Failure</th>
             </tr>
           </thead>
           <tbody>
-            {devices.length === 0 ? (
+            {loading ? (
+              <DeviceTableSkeleton rows={pageSize} />
+            ) : devices.length === 0 ? (
               <tr>
                 <td colSpan={9} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
                   No discovered elements yet. Run a subnet scan.
                 </td>
               </tr>
             ) : (
-              devices.map((dev) => {
+              paginatedDevices.map((dev) => {
                 const isActive = dev.status === 'ACTIVE';
                 const isSelected = selectedIds.has(dev.id);
 
@@ -118,6 +184,77 @@ export default function NetworkInventory({
           </tbody>
         </table>
       </div>
+
+      {devices.length > 0 && (
+        <div className="pagination-bar">
+          <div className="pagination-summary">
+            Showing <strong>{firstItem}</strong> to <strong>{lastItem}</strong> of{' '}
+            <strong>{devices.length}</strong> devices
+          </div>
+
+          <div
+            className="pagination-controls"
+            role="navigation"
+            aria-label="Device table pagination"
+          >
+            <button
+              type="button"
+              className="pagination-button"
+              onClick={() => goToPage(1)}
+              disabled={safeCurrentPage === 1}
+              aria-label="First page"
+            >
+              <ChevronsLeft size={14} />
+            </button>
+            <button
+              type="button"
+              className="pagination-button"
+              onClick={() => goToPage(safeCurrentPage - 1)}
+              disabled={safeCurrentPage === 1}
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={14} />
+            </button>
+
+            {visiblePages.map((page) =>
+              page === 'ellipsis-start' || page === 'ellipsis-end' ? (
+                <span key={page} className="pagination-ellipsis">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={page}
+                  type="button"
+                  className={`pagination-button ${page === safeCurrentPage ? 'active' : ''}`}
+                  onClick={() => goToPage(page)}
+                  aria-current={page === safeCurrentPage ? 'page' : undefined}
+                >
+                  {page}
+                </button>
+              ),
+            )}
+
+            <button
+              type="button"
+              className="pagination-button"
+              onClick={() => goToPage(safeCurrentPage + 1)}
+              disabled={safeCurrentPage === totalPages}
+              aria-label="Next page"
+            >
+              <ChevronRight size={14} />
+            </button>
+            <button
+              type="button"
+              className="pagination-button"
+              onClick={() => goToPage(totalPages)}
+              disabled={safeCurrentPage === totalPages}
+              aria-label="Last page"
+            >
+              <ChevronsRight size={14} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

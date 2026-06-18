@@ -1,4 +1,4 @@
-package com.netpulse.nms.saga.dto;
+package com.netpulse.nms.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
