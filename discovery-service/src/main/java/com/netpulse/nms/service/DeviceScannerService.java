@@ -1,37 +1,37 @@
 package com.netpulse.nms.service;
 
-import com.netpulse.nms.util.SubnetUtility;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executor;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DeviceScannerService {
 
-    private final ExecutorService scanExecutor;
-
     private final NetworkProbeService probeService;
+    private final SubnetService subnetService;
+    private final Executor deviceProbeExecutor;
 
     public void scanSubnet(String subnet) {
+        List<String> ips = subnetService.getUsableIps(subnet);
 
-        List<String> ips =
-                SubnetUtility.generateIps(subnet);
+        List<CompletableFuture<Void>> futures = ips.stream()
+                .map(ip -> CompletableFuture.runAsync(
+                        () -> probeService.pingAndRegister(ip),
+                        deviceProbeExecutor
+                ).exceptionally(ex -> {
+                    log.error("Probe failed for ip {} in subnet {}", ip, subnet, ex);
+                    return null;
+                }))
+                .toList();
 
-        List<CompletableFuture<Void>> futures =
-                ips.stream()
-                        .map(ip ->
-                                CompletableFuture.runAsync(
-                                        () -> probeService.pingAndRegister(ip),
-                                        scanExecutor
-                                )
-                        ).toList();
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
-        CompletableFuture.allOf(
-                futures.toArray(new CompletableFuture[0])
-        ).join();
+        log.info("Completed subnet scan for {} with {} IPs", subnet, ips.size());
     }
 }

@@ -10,16 +10,36 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RedissonConfig {
 
-    @Value("${redisson.address}")
+    @Value("${redisson.address:redis://127.0.0.1:6379}")
     private String redisAddress;
 
-    @Bean
+    @Value("${redisson.pool.min-idle:5}")
+    private int connectionMinimumIdleSize;
+
+    @Value("${redisson.pool.size:20}")
+    private int connectionPoolSize;
+
+    @Value("${redisson.timeout.connect-ms:10000}")
+    private int connectTimeout;
+
+    @Value("${redisson.timeout.response-ms:3000}")
+    private int responseTimeout;
+
+    @Value("${redisson.retry.attempts:3}")
+    private int retryAttempts;
+
+    @Bean(destroyMethod = "shutdown")
     public RedissonClient redissonClient() {
         Config config = new Config();
+
         config.useSingleServer()
                 .setAddress(redisAddress)
-                .setConnectionMinimumIdleSize(5)
-                .setConnectionPoolSize(20);
+                .setConnectionMinimumIdleSize(connectionMinimumIdleSize)
+                .setConnectionPoolSize(connectionPoolSize)
+                .setConnectTimeout(connectTimeout)
+                .setTimeout(responseTimeout)
+                .setRetryAttempts(retryAttempts);
+
         return Redisson.create(config);
     }
 }

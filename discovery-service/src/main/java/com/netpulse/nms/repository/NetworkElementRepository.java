@@ -14,4 +14,6 @@ public interface NetworkElementRepository
     Optional<NetworkElement> findByIpAddress(String ipAddress);
 
     List<NetworkElement> findAllByStatus(DeviceStatus status);
+
+    List<NetworkElement> findAllByDiscoveryJobId(UUID jobId);
 }

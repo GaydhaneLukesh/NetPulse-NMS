@@ -6,7 +6,6 @@ import com.netpulse.nms.enums.VendorType;
 import com.netpulse.nms.repository.NetworkElementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.InetAddress;
@@ -17,67 +16,65 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class NetworkProbeService {
 
+    private static final String EVENT_DISCOVERED = "NE_DISCOVERED";
+    private static final String EVENT_STATUS_CHANGED = "NE_STATUS_CHANGED";
+    private static final String SSE_TOPIC = "ne-status";
+    private static final String DEFAULT_DEVICE_NAME_PREFIX = "Device-";
+    private static final String SOFTWARE_VERSION_CISCO = "IOS-XE";
+    private static final String SOFTWARE_VERSION_JUNIPER = "JUNOS";
+    private static final String SOFTWARE_VERSION_FALLBACK = "UNKNOWN";
+
     private final NetworkElementRepository repository;
-
     private final OutboxEventService outboxEventService;
-
     private final SseEmittersService sseEmittersService;
-
-    @Value("${netpulse.discovery.simulator.enabled:true}")
-    private boolean simulatorEnabled;
-
-    @Value("${netpulse.discovery.simulator.active-host-suffixes:2,3}")
-    private String activeHostSuffixes;
+    private final NetworkDiscoverySimulator simulator;
 
     public void pingAndRegister(String ipAddress) {
+        validateIpAddress(ipAddress);
 
         try {
-
-            DeviceStatus status = isReachable(ipAddress)
-                    ? DeviceStatus.ACTIVE
-                    : DeviceStatus.UNREACHABLE;
-
-            saveNetworkElement(ipAddress, status);
-
+            ProbeResult probeResult = probe(ipAddress);
+            saveNetworkElement(ipAddress, probeResult.status(), probeResult.vendor());
         } catch (Exception ex) {
-
             log.warn("Unable to connect to IP: {}", ipAddress, ex);
-            saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE);
+            saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE, simulator.getFallbackVendor());
         }
+    }
+
+    private ProbeResult probe(String ipAddress) throws Exception {
+        if (simulator.isEnabled()) {
+            NetworkDiscoverySimulator.SimulatedProbe simulatedProbe = simulator.simulateProbe(ipAddress);
+            return new ProbeResult(simulatedProbe.status(), simulatedProbe.vendor());
+        }
+
+        boolean reachable = isReachable(ipAddress);
+        DeviceStatus status = reachable ? DeviceStatus.ACTIVE : DeviceStatus.UNREACHABLE;
+        VendorType vendor = simulator.getFallbackVendor();
+
+        return new ProbeResult(status, vendor);
     }
 
     boolean isReachable(String ipAddress) throws Exception {
-
-        if (simulatorEnabled) {
-            return isSimulatedActiveHost(ipAddress);
-        }
-
-        InetAddress inetAddress =
-                InetAddress.getByName(ipAddress);
-
+        InetAddress inetAddress = InetAddress.getByName(ipAddress);
         return inetAddress.isReachable(500);
     }
 
-    private void saveNetworkElement(
-            String ipAddress,
-            DeviceStatus status
-    ) {
+    private void saveNetworkElement(String ipAddress, DeviceStatus status, VendorType detectedVendor) {
+        NetworkElement element = repository.findByIpAddress(ipAddress)
+                .orElseGet(() -> NetworkElement.builder()
+                        .ipAddress(ipAddress)
+                        .createdAt(LocalDateTime.now())
+                        .build());
 
-        NetworkElement element =
-                repository.findByIpAddress(ipAddress)
-                        .orElseGet(() ->
-                                NetworkElement.builder()
-                                        .ipAddress(ipAddress)
-                                        .createdAt(LocalDateTime.now())
-                                        .build()
-                        );
-
+        boolean isNewElement = element.getId() == null;
         DeviceStatus oldStatus = element.getStatus();
 
-        element.setName("Device-" + ipAddress);
-        element.setVendor(resolveVendor(ipAddress));
+        VendorType finalVendor = resolveVendor(element, detectedVendor);
+
+        element.setName(DEFAULT_DEVICE_NAME_PREFIX + ipAddress);
+        element.setVendor(finalVendor);
         element.setStatus(status);
-        element.setSoftwareVersion("IOS-XE");
+        element.setSoftwareVersion(resolveSoftwareVersion(finalVendor));
 
         if (element.getCreatedAt() == null) {
             element.setCreatedAt(LocalDateTime.now());
@@ -86,43 +83,84 @@ public class NetworkProbeService {
         NetworkElement savedElement = repository.save(element);
 
         log.info(
-                "Network element {} saved with status {}",
+                "Network element {} saved with status {} and vendor {}",
                 ipAddress,
-                status
+                status,
+                finalVendor
         );
 
-        if (oldStatus != status) {
-            String eventType = status == DeviceStatus.ACTIVE
-                    ? "NE_DISCOVERED"
-                    : "NE_STATUS_CHANGED";
-
+        String eventType = determineEventType(isNewElement, oldStatus, status);
+        if (eventType != null) {
             outboxEventService.recordNetworkElementEvent(savedElement, eventType);
         }
 
         sseEmittersService.broadcast(
-                "ne-status",
+                SSE_TOPIC,
                 "Network element " + ipAddress + " is " + status
         );
     }
 
-    private VendorType resolveVendor(String ipAddress) {
-
-        return ipAddress.endsWith(".2")
-                ? VendorType.JUNIPER
-                : VendorType.CISCO;
+    private VendorType resolveVendor(NetworkElement existingElement, VendorType detectedVendor) {
+        if (detectedVendor != null) {
+            return detectedVendor;
+        }
+        if (existingElement.getVendor() != null) {
+            return existingElement.getVendor();
+        }
+        return simulator.getFallbackVendor();
     }
 
-    private boolean isSimulatedActiveHost(String ipAddress) {
-
-        String suffix =
-                ipAddress.substring(ipAddress.lastIndexOf(".") + 1);
-
-        for (String activeHostSuffix : activeHostSuffixes.split(",")) {
-            if (suffix.equals(activeHostSuffix.trim())) {
-                return true;
-            }
+    private String resolveSoftwareVersion(VendorType vendor) {
+        if (vendor == null) {
+            return SOFTWARE_VERSION_FALLBACK;
         }
 
-        return false;
+        String vendorName = vendor.name();
+
+        if ("CISCO".equalsIgnoreCase(vendorName)) {
+            return SOFTWARE_VERSION_CISCO;
+        }
+        if ("JUNIPER".equalsIgnoreCase(vendorName)) {
+            return SOFTWARE_VERSION_JUNIPER;
+        }
+
+        return SOFTWARE_VERSION_FALLBACK;
+    }
+
+    private String determineEventType(boolean isNewElement, DeviceStatus oldStatus, DeviceStatus newStatus) {
+        if (isNewElement) {
+            return EVENT_DISCOVERED;
+        }
+        if (oldStatus != newStatus) {
+            return EVENT_STATUS_CHANGED;
+        }
+        return null;
+    }
+
+    private void validateIpAddress(String ipAddress) {
+        if (ipAddress == null || ipAddress.isBlank()) {
+            throw new IllegalArgumentException("IP address must not be null or blank");
+        }
+
+        String[] octets = ipAddress.split("\\.");
+        if (octets.length != 4) {
+            throw new IllegalArgumentException("Only IPv4 addresses are supported: " + ipAddress);
+        }
+
+        for (String octet : octets) {
+            int value;
+            try {
+                value = Integer.parseInt(octet);
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Invalid IPv4 address: " + ipAddress, ex);
+            }
+
+            if (value < 0 || value > 255) {
+                throw new IllegalArgumentException("Invalid IPv4 address: " + ipAddress);
+            }
+        }
+    }
+
+    private record ProbeResult(DeviceStatus status, VendorType vendor) {
     }
 }

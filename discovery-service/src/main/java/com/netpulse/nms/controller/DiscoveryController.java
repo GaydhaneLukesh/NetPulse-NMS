@@ -47,4 +47,9 @@ public class DiscoveryController {
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
+    @GetMapping("/elements/jobs/{jobId}")
+    public ResponseEntity<List<NetworkElement>> getElementsByJobId(@PathVariable UUID jobId) {
+        return ResponseEntity.ok(networkElementRepository.findAllByDiscoveryJobId(jobId));
+    }
 }

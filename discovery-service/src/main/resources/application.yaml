@@ -22,7 +22,17 @@ netpulse:
   discovery:
     simulator:
       enabled: true
-      active-host-suffixes: 2,3
+      active-probability: 0.50
+      vendor-weights: CISCO=10,JUNIPER=15,NOKIA=15,UNKNOWN=10
+      default-vendor: CISCO
+
+    executors:
+      job:
+        pool-size: 4
+      probe:
+        pool-size: 20
+
 
 redisson:
   address: ${REDIS_ADDRESS:redis://127.0.0.1:6379}
+

@@ -41,4 +41,8 @@ public class NetworkElement {
     private LocalDateTime lastPolledAt;
 
     private LocalDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "discovery_job_id")
+    private DiscoveryJob discoveryJob;
 }
