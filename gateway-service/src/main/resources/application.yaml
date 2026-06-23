@@ -4,3 +4,36 @@ spring:
 
 server:
   port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+    metrics:
+      enabled: true
+  observations:
+    key-values:
+      application: spring-boot-app
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+          client:
+            requests: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: NetPulse-NMS
+    version: 1.0.0
+    description: Network Management System for searching and connecting to Ips found in a Subnets
+    author: Lukesh Gaydhane
+
