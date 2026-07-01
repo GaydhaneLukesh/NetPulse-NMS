@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
@@ -17,12 +18,12 @@ public class DeviceScannerService {
     private final SubnetService subnetService;
     private final Executor deviceProbeExecutor;
 
-    public void scanSubnet(String subnet) {
+    public void scanSubnet(String subnet, UUID jobId) {
         List<String> ips = subnetService.getUsableIps(subnet);
 
         List<CompletableFuture<Void>> futures = ips.stream()
                 .map(ip -> CompletableFuture.runAsync(
-                        () -> probeService.pingAndRegister(ip),
+                        () -> probeService.pingAndRegister(ip, jobId),
                         deviceProbeExecutor
                 ).exceptionally(ex -> {
                     log.error("Probe failed for ip {} in subnet {}", ip, subnet, ex);

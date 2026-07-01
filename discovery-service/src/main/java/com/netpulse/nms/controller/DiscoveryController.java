@@ -1,8 +1,8 @@
 package com.netpulse.nms.controller;
 
 import com.netpulse.nms.dto.ScanResponseDTO;
+import com.netpulse.nms.dto.NetworkElementResponseDTO;
 import com.netpulse.nms.entity.DiscoveryJob;
-import com.netpulse.nms.entity.NetworkElement;
 import com.netpulse.nms.repository.NetworkElementRepository;
 import com.netpulse.nms.service.DiscoveryService;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +33,9 @@ public class DiscoveryController {
     }
 
     @GetMapping("/elements")
-    public ResponseEntity<List<NetworkElement>> listDiscoveredElements() {
+    public ResponseEntity<List<NetworkElementResponseDTO>> listDiscoveredElements() {
 
-        return ResponseEntity.ok(networkElementRepository.findAll());
+        return ResponseEntity.ok(networkElementRepository.findAllProjected());
     }
 
     @GetMapping("/jobs/{jobId}")
@@ -49,7 +49,7 @@ public class DiscoveryController {
     }
 
     @GetMapping("/elements/jobs/{jobId}")
-    public ResponseEntity<List<NetworkElement>> getElementsByJobId(@PathVariable UUID jobId) {
+    public ResponseEntity<List<NetworkElementResponseDTO>> getElementsByJobId(@PathVariable UUID jobId) {
         return ResponseEntity.ok(networkElementRepository.findAllByDiscoveryJobId(jobId));
     }
 }

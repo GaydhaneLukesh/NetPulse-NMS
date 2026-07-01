@@ -47,7 +47,7 @@ public class DiscoveryService {
 
     private void runScan(DiscoveryJob job, String subnet) {
         try {
-            scannerService.scanSubnet(subnet);
+            scannerService.scanSubnet(subnet, job.getId());
             job.setStatus(DiscoveryJobStatus.COMPLETED.name());
             sseEmittersService.broadcast(
                     "system",

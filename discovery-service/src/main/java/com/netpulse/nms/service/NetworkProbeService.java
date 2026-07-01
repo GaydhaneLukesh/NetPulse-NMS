@@ -1,8 +1,10 @@
 package com.netpulse.nms.service;
 
 import com.netpulse.nms.entity.NetworkElement;
+import com.netpulse.nms.entity.DiscoveryJob;
 import com.netpulse.nms.enums.DeviceStatus;
 import com.netpulse.nms.enums.VendorType;
+import com.netpulse.nms.repository.DiscoveryJobRepository;
 import com.netpulse.nms.repository.NetworkElementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.InetAddress;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -25,19 +28,20 @@ public class NetworkProbeService {
     private static final String SOFTWARE_VERSION_FALLBACK = "UNKNOWN";
 
     private final NetworkElementRepository repository;
+    private final DiscoveryJobRepository discoveryJobRepository;
     private final OutboxEventService outboxEventService;
     private final SseEmittersService sseEmittersService;
     private final NetworkDiscoverySimulator simulator;
 
-    public void pingAndRegister(String ipAddress) {
+    public void pingAndRegister(String ipAddress, UUID jobId) {
         validateIpAddress(ipAddress);
 
         try {
             ProbeResult probeResult = probe(ipAddress);
-            saveNetworkElement(ipAddress, probeResult.status(), probeResult.vendor());
+            saveNetworkElement(ipAddress, probeResult.status(), probeResult.vendor(), jobId);
         } catch (Exception ex) {
             log.warn("Unable to connect to IP: {}", ipAddress, ex);
-            saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE, simulator.getFallbackVendor());
+            saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE, simulator.getFallbackVendor(), jobId);
         }
     }
 
@@ -59,7 +63,7 @@ public class NetworkProbeService {
         return inetAddress.isReachable(500);
     }
 
-    private void saveNetworkElement(String ipAddress, DeviceStatus status, VendorType detectedVendor) {
+    private void saveNetworkElement(String ipAddress, DeviceStatus status, VendorType detectedVendor, UUID jobId) {
         NetworkElement element = repository.findByIpAddress(ipAddress)
                 .orElseGet(() -> NetworkElement.builder()
                         .ipAddress(ipAddress)
@@ -75,6 +79,7 @@ public class NetworkProbeService {
         element.setVendor(finalVendor);
         element.setStatus(status);
         element.setSoftwareVersion(resolveSoftwareVersion(finalVendor));
+        element.setDiscoveryJob(resolveDiscoveryJob(jobId));
 
         if (element.getCreatedAt() == null) {
             element.setCreatedAt(LocalDateTime.now());
@@ -108,6 +113,14 @@ public class NetworkProbeService {
             return existingElement.getVendor();
         }
         return simulator.getFallbackVendor();
+    }
+
+    private DiscoveryJob resolveDiscoveryJob(UUID jobId) {
+        if (jobId == null) {
+            throw new IllegalArgumentException("Discovery job id must not be null");
+        }
+
+        return discoveryJobRepository.getReferenceById(jobId);
     }
 
     private String resolveSoftwareVersion(VendorType vendor) {
