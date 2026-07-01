@@ -43,6 +43,6 @@ public class NetworkElement {
     private LocalDateTime createdAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "discovery_job_id")
+    @JoinColumn(name = "discovery_job_id", nullable=false)
     private DiscoveryJob discoveryJob;
 }
