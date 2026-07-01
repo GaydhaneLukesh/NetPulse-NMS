@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Rocket } from 'lucide-react';
+import { DISCOVERY_SERVICE_URL } from '../config/serviceUrls';
 
 export default function SubnetScanner({ onLog, onScanComplete }) {
   const [subnet, setSubnet] = useState(() => {
@@ -14,18 +15,34 @@ export default function SubnetScanner({ onLog, onScanComplete }) {
   };
 
   const handleScan = async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
     setLoading(true);
     onLog('system', `Sending scan request for subnet: ${subnet}`);
     try {
-      const response = await fetch(`/api/v1/discovery/scan?subnet=${encodeURIComponent(subnet)}`, {
+      const response = await fetch(`${DISCOVERY_SERVICE_URL}/api/v1/discovery/scan?subnet=${encodeURIComponent(subnet)}`, {
         method: 'POST',
+        signal: controller.signal,
       });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       const data = await response.json();
+      if (!data?.jobId) {
+        throw new Error('Scan response did not include a job ID');
+      }
+
       onLog('system', `Scan queued successfully. Job ID: ${data.jobId}`);
-      onScanComplete?.();
+      onScanComplete?.({ ...data, subnet });
     } catch (error) {
-      onLog('system', `Scan request failed: ${error.message}`);
+      const message = error.name === 'AbortError'
+        ? `Discovery service did not respond at ${DISCOVERY_SERVICE_URL}`
+        : error.message;
+      onLog('scan-failure', `Scan request failed for ${subnet || 'the selected subnet'}: ${message}`);
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };

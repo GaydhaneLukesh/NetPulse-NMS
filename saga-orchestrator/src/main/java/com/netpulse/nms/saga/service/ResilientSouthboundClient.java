@@ -8,6 +8,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -33,17 +34,27 @@ public class ResilientSouthboundClient {
                 .encode()
                 .toUri();
 
-        log.info("Pushing outbound payload to mock switch [{}]: URL: {}", ipAddress, uri);
+        log.info("Pushing outbound payload to element [{}] at mock switch [{}]: URL: {}", elementId, ipAddress, uri);
 
-        ResponseEntity<String> response = restTemplate.exchange(
-                uri,
-                HttpMethod.GET,
-                HttpEntity.EMPTY,
-                String.class
-        );
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(
+                    uri,
+                    HttpMethod.GET,
+                    HttpEntity.EMPTY,
+                    String.class
+            );
 
-        return response.getStatusCode().is2xxSuccessful()
-                && "SUCCESS".equalsIgnoreCase(response.getBody());
+            return response.getStatusCode().is2xxSuccessful()
+                    && "SUCCESS".equalsIgnoreCase(response.getBody());
+        } catch (HttpStatusCodeException ex) {
+            log.warn(
+                    "Simulator rejected command for element [{}]: HTTP {} body={}",
+                    elementId,
+                    ex.getStatusCode().value(),
+                    ex.getResponseBodyAsString()
+            );
+            return false;
+        }
     }
 
     public boolean handleFallback(UUID elementId, String ipAddress, String command, String payload, Throwable ex) {

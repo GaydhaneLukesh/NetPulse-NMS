@@ -6,6 +6,10 @@ spring:
     url: jdbc:postgresql://localhost:5432/netpulse
     username: postgres
     password: postgresql
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 5000
+      idle-timeout: 300000
 
   jpa:
     hibernate:

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DISCOVERY_SERVICE_URL } from '../config/serviceUrls';
 
 const MAX_LOGS = 500;
 
@@ -10,52 +11,41 @@ function parseLogEvent(rawData) {
   return { category: 'system', message: rawData };
 }
 
-function safeJsonParse(value) {
-  try {
-    return JSON.parse(value);
-  } catch (error) {
-    return null;
-  }
-}
-
 function normalizeSagaLog(message) {
-  const prefixes = [
-    { prefix: 'Command event: ', kind: 'command' },
-    { prefix: 'Acknowledgment event: ', kind: 'ack' },
-    { prefix: 'Rollback event: ', kind: 'rollback' },
-  ];
+  if (message.startsWith('Command event: saga=')) {
+    const parts = Object.fromEntries(
+      message
+        .slice('Command event: '.length)
+        .split(', ')
+        .map((pair) => pair.split('='))
+        .filter(([key, value]) => key && value),
+    );
+    return {
+      category: 'saga',
+      message: `Dispatching ${parts.command || 'CONFIG'} command for element ${parts.element} (saga ${parts.saga}).`,
+    };
+  }
 
-  for (const { prefix, kind } of prefixes) {
-    if (!message.startsWith(prefix)) {
-      continue;
-    }
+  if (message.startsWith('SUCCESS:') || message.startsWith('FAILURE:')) {
+    const isSuccess = message.startsWith('SUCCESS:');
+    return {
+      category: isSuccess ? 'saga-success' : 'saga-failure',
+      message,
+    };
+  }
 
-    const payload = safeJsonParse(message.slice(prefix.length));
-
-    if (kind === 'command' && payload) {
-      return {
-        category: 'saga',
-        message: `Dispatching ${payload.commandType || 'CONFIG'} command for element ${payload.elementId} (saga ${payload.sagaId}).`,
-      };
-    }
-
-    if (kind === 'ack' && payload) {
-      return {
-        category: payload.success ? 'saga-success' : 'saga-failure',
-        message: payload.success
-          ? `Success: configuration applied on element ${payload.elementId} for saga ${payload.sagaId}.`
-          : `Failure: configuration rejected on element ${payload.elementId} for saga ${payload.sagaId}${payload.errorMessage ? ` - ${payload.errorMessage}` : ''}.`,
-      };
-    }
-
-    if (kind === 'rollback' && payload) {
-      return {
-        category: 'saga',
-        message: `Rollback dispatched for element ${payload.elementId} (saga ${payload.sagaId}).`,
-      };
-    }
-
-    return { category: 'saga', message };
+  if (message.startsWith('Rollback event: saga=')) {
+    const parts = Object.fromEntries(
+      message
+        .slice('Rollback event: '.length)
+        .split(', ')
+        .map((pair) => pair.split('='))
+        .filter(([key, value]) => key && value),
+    );
+    return {
+      category: 'saga',
+      message: `Rollback dispatched for element ${parts.element} (saga ${parts.saga}).`,
+    };
   }
 
   return { category: 'saga', message };
@@ -67,6 +57,8 @@ export function useLiveEvents({ onEvent } = {}) {
   ]);
   const [connected, setConnected] = useState(false);
   const onEventRef = useRef(onEvent);
+  const reconnectNotifiedRef = useRef(false);
+  const hasConnectedOnceRef = useRef(false);
 
   useEffect(() => {
     onEventRef.current = onEvent;
@@ -87,11 +79,18 @@ export function useLiveEvents({ onEvent } = {}) {
   }, []);
 
   useEffect(() => {
-    const eventSource = new EventSource('/api/v1/streams/events');
+    const eventSource = new EventSource(`${DISCOVERY_SERVICE_URL}/api/v1/discovery/events`);
 
     eventSource.addEventListener('connected', (event) => {
       setConnected(true);
-      addLog('system', event.data);
+      reconnectNotifiedRef.current = false;
+
+      if (!hasConnectedOnceRef.current) {
+        hasConnectedOnceRef.current = true;
+        addLog('system', event.data);
+      } else {
+        addLog('system', 'Reconnected to NetPulse event stream.');
+      }
     });
 
     eventSource.addEventListener('log', (event) => {
@@ -103,7 +102,10 @@ export function useLiveEvents({ onEvent } = {}) {
 
     eventSource.onerror = () => {
       setConnected(false);
-      addLog('system', 'Connection to SSE stream interrupted. Reconnecting...');
+      if (!reconnectNotifiedRef.current) {
+        reconnectNotifiedRef.current = true;
+        addLog('system', 'Connection to SSE stream interrupted. Reconnecting...');
+      }
     };
 
     return () => {

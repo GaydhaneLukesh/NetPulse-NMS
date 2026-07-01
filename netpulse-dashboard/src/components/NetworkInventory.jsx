@@ -26,12 +26,17 @@ export default function NetworkInventory({
   devices,
   loading,
   selectedIds,
+  failureInjectedIds,
   onToggleSelect,
   onToggleFailure,
   onRefresh,
+  scanLabel,
+  hasScan,
+  scanStatus,
 }) {
   const pageSize = 10;
   const [currentPage, setCurrentPage] = useState(1);
+  const scanInProgress = scanStatus === 'IN_PROGRESS';
 
   const totalPages = Math.max(1, Math.ceil(devices.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -84,15 +89,18 @@ export default function NetworkInventory({
   return (
     <div className="glass-panel" style={{ flexGrow: 1 }}>
       <div className="panel-title">
-        <span>Network Elements Inventory</span>
+        <span>
+          Network Elements Inventory
+          {scanLabel ? ` - ${scanLabel}` : ''}
+        </span>
         <button
           type="button"
           className="btn"
           style={{ padding: '6px 12px', fontSize: '12px' }}
           onClick={onRefresh}
-          disabled={loading}
+          disabled={loading || scanInProgress || !hasScan}
         >
-          <RefreshCw size={14} className={loading ? 'refresh-icon' : ''} />
+          <RefreshCw size={14} className={loading || scanInProgress ? 'refresh-icon' : ''} />
           Refresh
         </button>
       </div>
@@ -124,12 +132,16 @@ export default function NetworkInventory({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading || scanInProgress ? (
               <DeviceTableSkeleton rows={pageSize} />
             ) : devices.length === 0 ? (
               <tr>
                 <td colSpan={9} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                  No discovered elements yet. Run a subnet scan.
+                  {scanInProgress
+                    ? 'Scan is running. Inventory will refresh when the job completes.'
+                    : hasScan
+                    ? 'No devices were found for the latest scanned subnet.'
+                    : 'No subnet has been scanned yet. Run a subnet scan to load devices.'}
                 </td>
               </tr>
             ) : (
@@ -172,6 +184,7 @@ export default function NetworkInventory({
                       <label className="switch">
                         <input
                           type="checkbox"
+                          checked={failureInjectedIds.has(dev.id)}
                           onChange={(e) => onToggleFailure(dev.id, e.target.checked)}
                         />
                         <span className="slider" />

@@ -1,18 +1,46 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardList, Download, FileText, Zap } from 'lucide-react';
+import { syncFailureInjectionForElements } from '../api/simulatorApi';
+import { CONFIG_SERVICE_URL } from '../config/serviceUrls';
 
-export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) {
+const DEFAULT_CONFIG = JSON.stringify(
+  {
+    hostname: 'edge-router-01',
+    interface: 'ge-0/0/0',
+    description: 'Uplink to core',
+  },
+  null,
+  2,
+);
+
+const DEFAULT_ROLLBACK = JSON.stringify(
+  {
+    rollback: 'restore previous interface settings',
+    action: 'revert',
+  },
+  null,
+  2,
+);
+
+export default function BulkProvisioning({
+  selectedIds,
+  failureInjectedIds,
+  devices,
+  onLog,
+  onSagaFinished,
+}) {
   const [newConfig, setNewConfig] = useState(() => {
-    return localStorage.getItem('netpulse_lastNewConfig') || '';
+    return localStorage.getItem('netpulse_lastNewConfig') || DEFAULT_CONFIG;
   });
-  
+
   const [rollbackConfig, setRollbackConfig] = useState(() => {
-    return localStorage.getItem('netpulse_lastRollbackConfig') || '';
+    return localStorage.getItem('netpulse_lastRollbackConfig') || DEFAULT_ROLLBACK;
   });
-  
+
   const [loading, setLoading] = useState(false);
   const sagaPollRef = useRef(null);
   const activeSagaIdRef = useRef(null);
+  const applyingLoggedRef = useRef(false);
 
   const handleNewConfigChange = (e) => {
     const value = e.target.value;
@@ -26,6 +54,11 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
     localStorage.setItem('netpulse_lastRollbackConfig', value);
   };
 
+  const resolveDeviceLabel = (elementId) => {
+    const device = devices.find((d) => d.id === elementId);
+    return device?.ipAddress || elementId;
+  };
+
   const handlePush = async () => {
     const elementIds = Array.from(selectedIds);
 
@@ -34,12 +67,40 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
       return;
     }
 
+    const injectedSelected = elementIds.filter((id) => failureInjectedIds.has(id));
+
     setLoading(true);
-    onLog('system', `Initiating Bulk Config Saga on ${elementIds.length} elements...`);
     stopSagaPolling();
 
     try {
-      const response = await fetch('/api/v1/config/push', {
+      onLog('system', `Initiating Bulk Config Saga on ${elementIds.length} selected element(s)...`);
+      onLog('system', 'Syncing failure injection state with southbound simulator (8083)...');
+
+      await syncFailureInjectionForElements(elementIds, failureInjectedIds);
+
+      elementIds.forEach((elementId) => {
+        const inject = failureInjectedIds.has(elementId);
+        onLog(
+          inject ? 'saga-failure' : 'saga-success',
+          inject
+            ? `Simulator armed to REJECT ${resolveDeviceLabel(elementId)} (element ${elementId}).`
+            : `Simulator armed to ACCEPT ${resolveDeviceLabel(elementId)} (element ${elementId}).`,
+        );
+      });
+
+      if (injectedSelected.length > 0) {
+        onLog(
+          'saga-failure',
+          `Failure injection is active on ${injectedSelected.length} selected element(s). Expect SAGA FAILURE and rollback in the live stream.`,
+        );
+      } else {
+        onLog(
+          'saga-success',
+          'No failure injection is active. Expect SAGA SUCCESS acknowledgements in the live stream.',
+        );
+      }
+
+      const response = await fetch(`${CONFIG_SERVICE_URL}/api/v1/config/push`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -54,11 +115,10 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
       }
 
       const data = await response.json();
-      onLog('system', `Saga orchestrated! Status: ${data.status}, Saga ID: ${data.sagaId}`);
-      startSagaPolling(data.sagaId);
-      onSagaStarted?.(data);
+      onLog('system', `Saga orchestrated. Saga ID: ${data.sagaId}. Status: ${data.status}.`);
+      startSagaPolling(data.sagaId, injectedSelected.length > 0);
     } catch (error) {
-      onLog('system', `Saga trigger failed: ${error.message}`);
+      onLog('scan-failure', `Saga trigger failed: ${error.message}`);
     } finally {
       setLoading(false);
     }
@@ -69,35 +129,48 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
       clearInterval(sagaPollRef.current);
       sagaPollRef.current = null;
     }
+    applyingLoggedRef.current = false;
   };
 
-  const logFinalSagaOutcome = (saga) => {
+  const logFinalSagaOutcome = (saga, expectsFailure) => {
     if (!saga) {
       return;
     }
 
     if (saga.status === 'APPLIED') {
-      onLog('saga-success', `Success: saga ${saga.id} completed successfully.`);
+      if (expectsFailure) {
+        onLog(
+          'saga-failure',
+          `Saga ${saga.id} completed with SUCCESS even though failure injection was enabled. Restart saga-orchestrator (8082) with the latest code and try again.`,
+        );
+      } else {
+        onLog('saga-success', `Saga ${saga.id} completed successfully on all selected elements.`);
+      }
       return;
     }
 
     if (saga.status === 'ROLLED_BACK') {
-      onLog('saga-failure', `Failure: saga ${saga.id} rolled back after a rejected step.`);
+      onLog(
+        'saga-failure',
+        expectsFailure
+          ? `Saga ${saga.id} rolled back as expected after injected failure.`
+          : `Saga ${saga.id} rolled back after a rejected step.`,
+      );
       return;
     }
 
     if (saga.status === 'ROLLED_BACK_FAILED') {
-      onLog('saga-failure', `Failure: saga ${saga.id} rollback failed.`);
+      onLog('saga-failure', `Saga ${saga.id} rollback failed.`);
       return;
     }
 
     if (saga.status === 'ROLLBACK_INITIATED') {
-      onLog('saga-failure', `Failure: saga ${saga.id} entered rollback.`);
+      onLog('saga-failure', `Saga ${saga.id} entered rollback.`);
     }
   };
 
   const fetchSagaStatus = async (sagaId) => {
-    const response = await fetch('/api/v1/config/sagas');
+    const response = await fetch(`${CONFIG_SERVICE_URL}/api/v1/config/sagas`);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -106,8 +179,9 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
     return sagas.find((saga) => saga.id === sagaId) || null;
   };
 
-  const startSagaPolling = (sagaId) => {
+  const startSagaPolling = (sagaId, expectsFailure) => {
     activeSagaIdRef.current = sagaId;
+    applyingLoggedRef.current = false;
 
     const poll = async () => {
       try {
@@ -116,15 +190,19 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
           return;
         }
 
-        if (saga.status === 'APPLYING') {
-          onLog('saga', `Saga ${sagaId} is still applying...`);
+        if (saga.status === 'APPLYING' || saga.status === 'ROLLBACK_INITIATED') {
+          if (!applyingLoggedRef.current) {
+            applyingLoggedRef.current = true;
+            onLog('saga', `Saga ${sagaId} is running. Watch the live stream for per-element acknowledgements.`);
+          }
           return;
         }
 
         stopSagaPolling();
-        logFinalSagaOutcome(saga);
+        logFinalSagaOutcome(saga, expectsFailure);
+        onSagaFinished?.(saga);
       } catch (error) {
-        onLog('system', `Failed to check saga ${sagaId} status: ${error.message}`);
+        onLog('scan-failure', `Failed to check saga ${sagaId} status: ${error.message}`);
       }
     };
 
@@ -135,37 +213,21 @@ export default function BulkProvisioning({ selectedIds, onLog, onSagaStarted }) 
   useEffect(() => () => stopSagaPolling(), []);
 
   const loadExampleConfig = () => {
-    const sampleConfig = JSON.stringify(
-      {
-        hostname: 'edge-router-01',
-        interface: 'ge-0/0/0',
-        description: 'Uplink to core',
-      },
-      null,
-      2,
-    );
-    setNewConfig(sampleConfig);
-    localStorage.setItem('netpulse_lastNewConfig', sampleConfig);
+    setNewConfig(DEFAULT_CONFIG);
+    localStorage.setItem('netpulse_lastNewConfig', DEFAULT_CONFIG);
     onLog('system', 'Loaded a sample config payload into the editor.');
   };
 
   const loadRollbackExample = () => {
-    const sampleRollback = JSON.stringify(
-      {
-        rollback: 'restore previous interface settings',
-        action: 'revert',
-      },
-      null,
-      2,
-    );
-    setRollbackConfig(sampleRollback);
-    localStorage.setItem('netpulse_lastRollbackConfig', sampleRollback);
+    setRollbackConfig(DEFAULT_ROLLBACK);
+    localStorage.setItem('netpulse_lastRollbackConfig', DEFAULT_ROLLBACK);
     onLog('system', 'Loaded a sample rollback payload into the editor.');
   };
 
   const copyPayloadSummary = async () => {
     const summary = [
       `Selected devices: ${selectedIds.size}`,
+      `Failure injected: ${[...selectedIds].filter((id) => failureInjectedIds.has(id)).length}`,
       `New config chars: ${newConfig.length}`,
       `Rollback chars: ${rollbackConfig.length}`,
     ].join('\n');

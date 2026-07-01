@@ -498,6 +498,7 @@ input:checked + .slider:before {
 .log-tag.saga { background: rgba(129, 140, 248, 0.1); color: #818cf8; }
 .log-tag.saga-success { background: rgba(52, 211, 153, 0.12); color: var(--color-success); }
 .log-tag.saga-failure { background: rgba(248, 113, 113, 0.12); color: var(--color-danger); }
+.log-tag.scan-failure { background: rgba(248, 113, 113, 0.12); color: var(--color-danger); }
 .log-tag.outbox { background: rgba(192, 132, 252, 0.1); color: #c084fc; }
 
 .quick-actions-row {

@@ -164,7 +164,7 @@ public class KafkaSagaOrchestrator {
         String ip = getIpAddressForElement(command.getElementId());
 
         // Employs our Resilient Client (UC4 Circuit Breaker & Retry config) to trigger simulator
-        boolean success = resilientClient.sendCommand(command.getSagaId(), ip, command.getCommandType(), command.getPayload());
+        boolean success = resilientClient.sendCommand(command.getElementId(), ip, command.getCommandType(), command.getPayload());
         
         ConfigEventAck ack = ConfigEventAck.builder()
                 .sagaId(command.getSagaId())
@@ -184,7 +184,7 @@ public class KafkaSagaOrchestrator {
         String ip = getIpAddressForElement(rollback.getElementId());
 
         // Compensates by executing reverse configuration commands
-        boolean success = resilientClient.sendCommand(rollback.getSagaId(), ip, "ROLLBACK", rollback.getPayload());
+        boolean success = resilientClient.sendCommand(rollback.getElementId(), ip, "ROLLBACK", rollback.getPayload());
 
         SagaStep step = stepRepository.findAllBySagaId(rollback.getSagaId()).stream()
                 .filter(s -> s.getElementId().equals(rollback.getElementId()))

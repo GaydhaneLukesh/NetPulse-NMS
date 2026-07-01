@@ -67,7 +67,7 @@ class DiscoveryServiceTest {
 
         Awaitility.await()
                 .atMost(Duration.ofSeconds(3))
-                .untilAsserted(() -> verify(scannerService).scanSubnet("192.168.1.0/29"));
+                .untilAsserted(() -> verify(scannerService).scanSubnet("192.168.1.0/29", response.getJobId()));
 
         ArgumentCaptor<DiscoveryJob> captor = ArgumentCaptor.forClass(DiscoveryJob.class);
 
@@ -86,7 +86,7 @@ class DiscoveryServiceTest {
     @Test
     void shouldMarkJobFailedWhenScannerThrows() {
         doThrow(new RuntimeException("scan failed"))
-                .when(scannerService).scanSubnet("192.168.1.0/29");
+                .when(scannerService).scanSubnet(eq("192.168.1.0/29"), any(UUID.class));
 
         ScanResponseDTO response = discoveryService.triggerSubnetScan("192.168.1.0/29");
 

@@ -29,6 +29,7 @@ public class SimulatorController {
 
         // Check if user has explicitly injected failure for testing rollback
         boolean failureInjected = Boolean.TRUE.equals(failureInjectors.get(elementId));
+        log.info("Simulator failure-injection lookup for element [{}]: {}", elementId, failureInjected);
         if (failureInjected) {
             log.warn("Simulator applying configuration on element [{}] failed (INJECTED_FAILURE).", elementId);
             return ResponseEntity.internalServerError().body("FAILURE");

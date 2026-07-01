@@ -59,9 +59,8 @@ public class OutboxEventService {
 
         for (OutboxEvent event : events) {
             try {
-                // Publish to Kafka topic 'ne-status-events'
                 kafkaTemplate.send("ne-status-events", event.getAggregateId(), event.getPayload())
-                        .get(2, TimeUnit.SECONDS);
+                        .get(1, TimeUnit.SECONDS);
 
                 log.info(
                         "Outbox event {} successfully published to Kafka for {} {}",
