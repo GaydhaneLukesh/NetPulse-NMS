@@ -133,4 +133,39 @@ class KafkaSagaOrchestratorTest {
         assertThat(saga.getStatus()).isEqualTo(SagaStatus.ROLLBACK_INITIATED);
         verify(kafkaTemplate).send(eq("config-rollbacks"), eq(successfulElementId.toString()), any(ConfigEvent.class));
     }
+
+    @Test
+    void consumeAcknowledgementCompletesRollbackWhenAllStepsRolledBack() {
+        // Given: Saga is already in ROLLBACK_INITIATED state (failure already detected, rollback commands sent)
+        UUID sagaId = UUID.randomUUID();
+        UUID elementId = UUID.randomUUID();
+
+        // The rollback ACK from the device confirming it reverted successfully
+        ConfigEventAck rollbackAck = new ConfigEventAck(sagaId, elementId, true, null);
+
+        SagaLog saga = SagaLog.builder()
+                .id(sagaId)
+                .status(SagaStatus.ROLLBACK_INITIATED)   // <-- already in rollback
+                .newConfig("ntp server 1.1.1.1")
+                .rollbackConfig("no ntp server 1.1.1.1")
+                .build();
+
+        // The step was previously APPLIED; after rollback command, we expect it to become ROLLED_BACK
+        SagaStep step = SagaStep.builder()
+                .sagaId(sagaId)
+                .elementId(elementId)
+                .status("APPLIED")
+                .build();
+
+        when(sagaRepository.findById(sagaId)).thenReturn(Optional.of(saga));
+        when(stepRepository.findAllBySagaId(sagaId)).thenReturn(List.of(step));
+
+        // When: rollback ACK arrives
+        orchestrator.consumeAcknowledgement(rollbackAck);
+
+        // Then: step is marked ROLLED_BACK and saga completes with ROLLED_BACK status
+        assertThat(step.getStatus()).isEqualTo("ROLLED_BACK");
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.ROLLED_BACK);
+        verify(sagaRepository).save(saga);
+    }
 }

@@ -22,9 +22,11 @@ spring:
       group-id: nms-sse-group
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "com.netpulse.nms.dto"
+      # Use StringDeserializer for all topics — messages are raw JSON strings.
+      # JsonDeserializer requires Spring __TypeId__ headers which saga-orchestrator
+      # does not set. Manual parsing via Jackson in the listener is safer and
+      # keeps the discovery-service fully decoupled from saga-orchestrator DTOs.
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
 server:
   port: 8081

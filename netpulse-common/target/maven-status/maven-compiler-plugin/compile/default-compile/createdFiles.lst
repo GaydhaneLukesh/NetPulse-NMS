@@ -1,2 +1,6 @@
+com\netpulse\nms\dto\ConfigEventAck$ConfigEventAckBuilder.class
 com\netpulse\nms\enums\DeviceStatus.class
+com\netpulse\nms\dto\ConfigEventAck.class
+com\netpulse\nms\dto\ConfigEvent$ConfigEventBuilder.class
 com\netpulse\nms\enums\VendorType.class
+com\netpulse\nms\dto\ConfigEvent.class

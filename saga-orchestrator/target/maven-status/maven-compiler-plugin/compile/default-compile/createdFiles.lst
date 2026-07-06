@@ -1,12 +1,10 @@
 com\netpulse\nms\saga\entity\SagaStep$SagaStepBuilder.class
 com\netpulse\nms\saga\SagaOrchestratorApplication.class
-com\netpulse\nms\saga\service\KafkaSagaOrchestrator.class
 com\netpulse\nms\saga\repository\SagaStepRepository.class
 com\netpulse\nms\saga\enums\SagaStatus.class
 com\netpulse\nms\saga\repository\SagaLogRepository.class
 com\netpulse\nms\saga\entity\SagaStep.class
 com\netpulse\nms\saga\config\KafkaTopicConfig.class
+com\netpulse\nms\saga\config\CorsConfig.class
 com\netpulse\nms\saga\entity\SagaLog$SagaLogBuilder.class
 com\netpulse\nms\saga\entity\SagaLog.class
-com\netpulse\nms\saga\service\ResilientSouthboundClient.class
-com\netpulse\nms\saga\controller\SagaController.class

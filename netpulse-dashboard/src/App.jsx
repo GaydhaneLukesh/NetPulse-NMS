@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Globe } from 'lucide-react';
+import { Activity, Globe, Radio } from 'lucide-react';
 import ErrorBoundary from './components/ErrorBoundary';
 import SubnetScanner from './components/SubnetScanner';
 import BulkProvisioning from './components/BulkProvisioning';
+import SimulationControls from './components/SimulationControls';
 import NetworkInventory from './components/NetworkInventory';
 import LogTerminal from './components/LogTerminal';
 import { useLiveEvents } from './hooks/useLiveEvents';
@@ -31,17 +32,42 @@ function App() {
   const syncScanStatusRef = useRef(null);
 
   const handleLiveEvent = useCallback((category, message) => {
-    const activeScan = activeScanRef.current;
-    if (!activeScan || activeScan.status !== 'IN_PROGRESS') {
+    if (category === 'ne-status' && message.startsWith('Status change: ')) {
+      try {
+        const payloadStr = message.slice('Status change: '.length);
+        const updatedElement = JSON.parse(payloadStr);
+
+        setDevices((prevDevices) =>
+          prevDevices.map((device) => {
+            if (device.id === updatedElement.id || device.ipAddress === updatedElement.ipAddress) {
+              return {
+                ...device,
+                status: updatedElement.status,
+                vendor: updatedElement.vendor || device.vendor,
+                softwareVersion: updatedElement.softwareVersion || device.softwareVersion,
+                cpuUsage: updatedElement.cpuUsage !== undefined ? updatedElement.cpuUsage : device.cpuUsage,
+                memoryUsage: updatedElement.memoryUsage !== undefined ? updatedElement.memoryUsage : device.memoryUsage,
+                lastPolledAt: updatedElement.lastPolledAt || device.lastPolledAt,
+              };
+            }
+            return device;
+          })
+        );
+      } catch (error) {
+        console.error('Failed to parse ne-status payload', error);
+      }
       return;
     }
 
-    if (
-      category === 'system'
-      && message.includes(`Discovery job ${activeScan.jobId}`)
-      && (message.includes('completed') || message.includes('failed'))
-    ) {
-      syncScanStatusRef.current?.(activeScan.jobId, activeScan.subnet);
+    const activeScan = activeScanRef.current;
+    if (activeScan && activeScan.status === 'IN_PROGRESS') {
+      if (
+        category === 'system'
+        && message.includes(`Discovery job ${activeScan.jobId}`)
+        && (message.includes('completed') || message.includes('failed'))
+      ) {
+        syncScanStatusRef.current?.(activeScan.jobId, activeScan.subnet);
+      }
     }
   }, []);
 
@@ -301,14 +327,20 @@ function App() {
     <ErrorBoundary>
       <div className="dashboard-container">
         <header>
-          <h1>
-            <Globe size={28} />
-            NetPulse NMS Core
-          </h1>
-          <div className="system-status">
-            <span className={`status-dot${connected ? '' : ' disconnected'}`} />
-            <Activity size={14} />
-            {connected ? 'Live Event Stream Connected' : 'Reconnecting to Event Stream...'}
+          <div className="header-left">
+            <h1>
+              <Globe size={26} />
+              NetPulse NMS
+            </h1>
+            <span className="header-subtitle">Distributed Element Management &amp; Configuration Engine</span>
+          </div>
+          <div className="header-right">
+            <span className="mode-badge">Mode: Sandbox Standalone</span>
+            <div className={`sse-badge${connected ? '' : ' disconnected'}`}>
+              <span className={`status-dot${connected ? '' : ' disconnected'}`} />
+              <Radio size={12} />
+              {connected ? 'Mock Stream Active' : 'Stream Reconnecting...'}
+            </div>
           </div>
         </header>
 
@@ -325,6 +357,11 @@ function App() {
                   loadElementsForJob(scanContext.jobId);
                 }
               }}
+            />
+            <SimulationControls
+              devices={devices}
+              failureInjectedIds={failureInjectedIds}
+              onToggleFailure={handleToggleFailure}
             />
           </aside>
 

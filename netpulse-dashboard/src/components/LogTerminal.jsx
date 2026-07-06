@@ -16,22 +16,19 @@ export default function LogTerminal({ logs, connected, onClear }) {
   return (
     <div className="glass-panel terminal-panel">
       <div className="terminal-header">
-        <span>
-          LIVE EVENT STREAM TERMINAL (SSE HUB)
-          {connected ? ' - Connected' : ' - Reconnecting'}
+        <span className="terminal-title">
+          <span className="terminal-prompt">&gt;_</span>
+          REAL-TIME EVENT LEDGER
+          <span className={`terminal-status${connected ? '' : ' disconnected'}`}>
+            {connected ? ' ● Connected' : ' ○ Reconnecting'}
+          </span>
         </span>
         <button
           type="button"
+          className="terminal-clear-btn"
           onClick={onClear}
-          style={{
-            cursor: 'pointer',
-            color: 'var(--color-danger)',
-            background: 'none',
-            border: 'none',
-            fontSize: '12px',
-          }}
         >
-          Clear Console
+          Clear
         </button>
       </div>
 

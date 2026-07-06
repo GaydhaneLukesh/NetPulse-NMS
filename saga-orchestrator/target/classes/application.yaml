@@ -31,28 +31,62 @@ spring:
 server:
   port: 8082
 
+# ─────────────────────────────────────────────────────────────────────────────
+# UC4: Resilience4j Circuit Breaker + Retry configuration
+# ─────────────────────────────────────────────────────────────────────────────
 resilience4j:
   circuitbreaker:
+    circuitBreakerAspectOrder: 1
     instances:
       southboundClient:
+        # COUNT_BASED: evaluate failure rate over the last N calls
         slidingWindowType: COUNT_BASED
         slidingWindowSize: 10
-        failureRateThreshold: 50.0
-        waitDurationInOpenState: 10000ms
-        permittedNumberOfCallsInHalfOpenState: 3
+        # Minimum calls before CB starts evaluating failure rate
         minimumNumberOfCalls: 5
+        # CB opens when ≥50% of calls in the window fail
+        failureRateThreshold: 50
+        # Stay OPEN for 10 seconds, then transition to HALF_OPEN
+        waitDurationInOpenState: 10s
+        # Allow 3 probe calls in HALF_OPEN to decide if service recovered
+        permittedNumberOfCallsInHalfOpenState: 3
+        # Automatically move from OPEN → HALF_OPEN after wait duration
         automaticTransitionFromOpenToHalfOpenEnabled: true
+
   retry:
+    retryAspectOrder: 2
     instances:
       southboundClient:
+        # UC4 AC1: retry up to 3 times total (1 initial + 2 retries)
         maxAttempts: 3
+        # Start with 200ms between attempts
         waitDuration: 200ms
-        exponentialBackoff:
-          enabled: true
-          multiplier: 2.0
+        # Exponential backoff: 200ms → 400ms — prevents thundering herd on device recovery
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        # No retryExceptions filter: defaults to retry on ALL exceptions.
+        # The CircuitBreaker (outer) is the fail-fast gate;
+        # Retry handles transient network failures regardless of exception type.
 
+# ─────────────────────────────────────────────────────────────────────────────
+# External service URLs — configurable for Docker/k8s via env vars
+# ─────────────────────────────────────────────────────────────────────────────
+discovery:
+  service:
+    url: ${DISCOVERY_SERVICE_URL:http://localhost:8081}
+
+simulator:
+  service:
+    url: ${SIMULATOR_SERVICE_URL:http://localhost:8083}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Actuator: expose health, CB state, and metrics endpoints
+# ─────────────────────────────────────────────────────────────────────────────
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,circuitbreakers
+        include: health,info,circuitbreakers,circuitbreakerevents,metrics
+  health:
+    circuitbreakers:
+      enabled: true

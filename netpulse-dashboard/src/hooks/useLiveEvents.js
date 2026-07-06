@@ -51,6 +51,22 @@ function normalizeSagaLog(message) {
   return { category: 'saga', message };
 }
 
+function normalizeNeStatusLog(message) {
+  if (message.startsWith('Status change: ')) {
+    try {
+      const payloadStr = message.slice('Status change: '.length);
+      const updatedElement = JSON.parse(payloadStr);
+      return {
+        category: 'ne-status',
+        message: `Device ${updatedElement.ipAddress} state transitioned to ${updatedElement.status}`,
+      };
+    } catch (e) {
+      // fallback
+    }
+  }
+  return { category: 'ne-status', message };
+}
+
 export function useLiveEvents({ onEvent } = {}) {
   const [logs, setLogs] = useState([
     { id: crypto.randomUUID(), time: new Date(), category: 'system', message: 'Initializing console listener...' },
@@ -95,9 +111,16 @@ export function useLiveEvents({ onEvent } = {}) {
 
     eventSource.addEventListener('log', (event) => {
       const { category, message } = parseLogEvent(event.data);
-      const normalized = category === 'saga' ? normalizeSagaLog(message) : { category, message };
+      let normalized;
+      if (category === 'saga') {
+        normalized = normalizeSagaLog(message);
+      } else if (category === 'ne-status') {
+        normalized = normalizeNeStatusLog(message);
+      } else {
+        normalized = { category, message };
+      }
       addLog(normalized.category, normalized.message);
-      onEventRef.current?.(normalized.category, normalized.message);
+      onEventRef.current?.(category, message);
     });
 
     eventSource.onerror = () => {

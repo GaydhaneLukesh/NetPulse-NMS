@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,7 +33,6 @@ public class OutboxEventService {
             NetworkElement element,
             String eventType
     ) {
-
         try {
             OutboxEvent event =
                     OutboxEvent.builder()
@@ -47,11 +47,13 @@ public class OutboxEventService {
             outboxEventRepository.save(event);
 
         } catch (Exception ex) {
-            log.warn("Failed to record outbox event for network element {}", element.getIpAddress(), ex);
+            log.error("Failed to record outbox event for network element {}", element.getIpAddress(), ex);
+            throw new RuntimeException("Failed to record outbox event, rolling back transaction", ex);
         }
     }
 
-    @Scheduled(fixedDelay = 2000)
+    @Scheduled(fixedDelay = 1000)
+    @Transactional
     public void publishPendingEvents() {
 
         List<OutboxEvent> events =
@@ -60,7 +62,7 @@ public class OutboxEventService {
         for (OutboxEvent event : events) {
             try {
                 kafkaTemplate.send("ne-status-events", event.getAggregateId(), event.getPayload())
-                        .get(1, TimeUnit.SECONDS);
+                        .get(2, TimeUnit.SECONDS);
 
                 log.info(
                         "Outbox event {} successfully published to Kafka for {} {}",

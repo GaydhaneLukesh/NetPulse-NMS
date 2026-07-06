@@ -3,5 +3,6 @@ D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpuls
 D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\service\DeviceScannerServiceTest.java
 D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\service\DiscoveryServiceTest.java
 D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\service\NetworkProbeServiceTest.java
+D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\service\OutboxEventServiceTest.java
 D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\service\ScheduledMetricsPollerTest.java
 D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\src\test\java\com\netpulse\nms\util\SubnetUtilityTest.java

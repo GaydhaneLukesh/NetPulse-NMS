@@ -1,6 +1,8 @@
 package com.netpulse.nms.service;
 
 import com.netpulse.nms.entity.NetworkElement;
+import org.springframework.context.ApplicationContext;
+import org.springframework.transaction.annotation.Transactional;
 import com.netpulse.nms.entity.DiscoveryJob;
 import com.netpulse.nms.enums.DeviceStatus;
 import com.netpulse.nms.enums.VendorType;
@@ -32,16 +34,27 @@ public class NetworkProbeService {
     private final OutboxEventService outboxEventService;
     private final SseEmittersService sseEmittersService;
     private final NetworkDiscoverySimulator simulator;
+    private final ApplicationContext applicationContext;
+
+    /**
+     * Returns the Spring-managed proxy of this bean so that @Transactional
+     * on saveNetworkElement is honoured when called from within the same class.
+     * Uses ApplicationContext.getBean() to avoid a circular-reference cycle
+     * that Spring Boot 3 rejects by default.
+     */
+    private NetworkProbeService getSelf() {
+        return applicationContext.getBean(NetworkProbeService.class);
+    }
 
     public void pingAndRegister(String ipAddress, UUID jobId) {
         validateIpAddress(ipAddress);
 
         try {
             ProbeResult probeResult = probe(ipAddress);
-            saveNetworkElement(ipAddress, probeResult.status(), probeResult.vendor(), jobId);
+            getSelf().saveNetworkElement(ipAddress, probeResult.status(), probeResult.vendor(), jobId);
         } catch (Exception ex) {
             log.warn("Unable to connect to IP: {}", ipAddress, ex);
-            saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE, simulator.getFallbackVendor(), jobId);
+            getSelf().saveNetworkElement(ipAddress, DeviceStatus.UNREACHABLE, simulator.getFallbackVendor(), jobId);
         }
     }
 
@@ -63,7 +76,8 @@ public class NetworkProbeService {
         return inetAddress.isReachable(500);
     }
 
-    private void saveNetworkElement(String ipAddress, DeviceStatus status, VendorType detectedVendor, UUID jobId) {
+    @Transactional
+    public void saveNetworkElement(String ipAddress, DeviceStatus status, VendorType detectedVendor, UUID jobId) {
         NetworkElement element = repository.findByIpAddress(ipAddress)
                 .orElseGet(() -> NetworkElement.builder()
                         .ipAddress(ipAddress)

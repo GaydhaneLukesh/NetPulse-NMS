@@ -1,0 +1,69 @@
+spring:
+  # Use H2 in-memory database — no Postgres required during tests
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  # Disable Kafka listener auto-startup — prevents connection errors when
+  # no broker is running during unit/integration tests.
+  kafka:
+    bootstrap-servers: localhost:9092
+    listener:
+      auto-startup: false
+    consumer:
+      group-id: nms-saga-group-test
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.netpulse.nms.dto"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+server:
+  port: 0  # Random port during tests
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Resilience4j — test profile
+# waitDuration is 10ms (vs 200ms prod) to keep tests fast.
+# No retryExceptions filter: defaults to retry on ALL exceptions.
+# The CB (outer guard) handles fail-fast; Retry handles transient IO failures.
+# ─────────────────────────────────────────────────────────────────────────────
+resilience4j:
+  circuitbreaker:
+    circuitBreakerAspectOrder: 1
+    instances:
+      southboundClient:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+  retry:
+    retryAspectOrder: 2
+    instances:
+      southboundClient:
+        maxAttempts: 3
+        waitDuration: 10ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+
+# Service URLs — irrelevant in tests (RestTemplate is @MockBean)
+discovery:
+  service:
+    url: http://localhost:9999
+
+simulator:
+  service:
+    url: http://localhost:9999

@@ -9,6 +9,7 @@ import com.netpulse.nms.saga.repository.SagaLogRepository;
 import com.netpulse.nms.saga.repository.SagaStepRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,11 @@ public class KafkaSagaOrchestrator {
     private final SagaLogRepository sagaRepository;
     private final SagaStepRepository stepRepository;
     private final ResilientSouthboundClient resilientClient;
+    private final RestTemplate restTemplate;
+
+    /** Discovery-service base URL — externalised for container environments. */
+    @Value("${discovery.service.url:http://localhost:8081}")
+    private String discoveryServiceUrl;
 
     @Transactional
     public UUID startSaga(List<UUID> elementIds, String newConfig, String rollbackConfig) {
@@ -87,7 +93,11 @@ public class KafkaSagaOrchestrator {
                 .orElse(null);
 
         if (targetStep != null) {
-            targetStep.setStatus(ack.isSuccess() ? "APPLIED" : "FAILED");
+            if (saga.getStatus() == SagaStatus.ROLLBACK_INITIATED) {
+                targetStep.setStatus(ack.isSuccess() ? "ROLLED_BACK" : "ROLLED_BACK_FAILED");
+            } else {
+                targetStep.setStatus(ack.isSuccess() ? "APPLIED" : "FAILED");
+            }
             targetStep.setErrorMessage(ack.getErrorMessage());
             stepRepository.save(targetStep);
         }
@@ -132,7 +142,10 @@ public class KafkaSagaOrchestrator {
 
     private void checkAndCompleteSaga(SagaLog saga, List<SagaStep> steps) {
         boolean allFinished = steps.stream().allMatch(s -> 
-                "APPLIED".equals(s.getStatus()) || "FAILED".equals(s.getStatus()) || "ROLLED_BACK".equals(s.getStatus())
+                "APPLIED".equals(s.getStatus()) || 
+                "FAILED".equals(s.getStatus()) || 
+                "ROLLED_BACK".equals(s.getStatus()) ||
+                "ROLLED_BACK_FAILED".equals(s.getStatus())
         );
         if (!allFinished) {
             return;
@@ -145,13 +158,18 @@ public class KafkaSagaOrchestrator {
                 log.info("All targeted network elements responded. Bulk configuration completed successfully.");
             }
         } else if (saga.getStatus() == SagaStatus.ROLLBACK_INITIATED) {
-            // Verify if all successful steps have been returned to prior state
-            boolean allReverted = steps.stream()
-                    .filter(s -> "APPLIED".equals(s.getStatus()))
-                    .allMatch(s -> "ROLLED_BACK".equals(s.getStatus()));
-            if (allReverted) {
-                saga.setStatus(SagaStatus.ROLLED_BACK);
-                log.warn("Saga Compensating action complete. Status set to ROLLED_BACK.");
+            boolean anyRollbackFailed = steps.stream().anyMatch(s -> "ROLLED_BACK_FAILED".equals(s.getStatus()));
+            if (anyRollbackFailed) {
+                saga.setStatus(SagaStatus.ROLLED_BACK_FAILED);
+                log.error("Saga compensating rollback failed for one or more elements.");
+            } else {
+                // All steps previously-APPLIED must now be ROLLED_BACK (not still APPLIED)
+                boolean allReverted = steps.stream()
+                        .noneMatch(s -> "APPLIED".equals(s.getStatus()));
+                if (allReverted) {
+                    saga.setStatus(SagaStatus.ROLLED_BACK);
+                    log.warn("Saga Compensating action complete. Status set to ROLLED_BACK.");
+                }
             }
         }
         sagaRepository.save(saga);
@@ -191,7 +209,7 @@ public class KafkaSagaOrchestrator {
                 .findFirst()
                 .orElse(null);
         if (step != null) {
-            step.setStatus("ROLLED_BACK");
+            step.setStatus(success ? "ROLLED_BACK" : "ROLLED_BACK_FAILED");
             stepRepository.save(step);
         }
 
@@ -199,7 +217,7 @@ public class KafkaSagaOrchestrator {
                 .sagaId(rollback.getSagaId())
                 .elementId(rollback.getElementId())
                 .success(success)
-                .errorMessage(null)
+                .errorMessage(success ? null : "ROLLBACK_COMMAND_REJECTED")
                 .build();
         
         kafkaTemplate.send("config-acknowledgements", rollback.getElementId().toString(), ack);
@@ -207,10 +225,11 @@ public class KafkaSagaOrchestrator {
 
     private String getIpAddressForElement(UUID elementId) {
         try {
-            RestTemplate restTemplate = new RestTemplate();
-            // Query discovery-service to get IP address of the element
+            // Uses the shared injected RestTemplate (pooled, timeout-configured);
+            // URL is environment-configurable via ${discovery.service.url}
+            @SuppressWarnings("unchecked")
             List<Map<String, Object>> elements = restTemplate.getForObject(
-                    "http://localhost:8081/api/v1/discovery/elements", 
+                    discoveryServiceUrl + "/api/v1/discovery/elements",
                     List.class
             );
             if (elements != null) {

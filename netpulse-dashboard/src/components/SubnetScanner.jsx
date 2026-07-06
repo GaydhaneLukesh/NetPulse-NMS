@@ -50,26 +50,27 @@ export default function SubnetScanner({ onLog, onScanComplete }) {
   return (
     <div className="glass-panel">
       <div className="panel-title">
-        <span>Subnet Scanner</span>
+        <span className="panel-icon">⊙</span>
+        <span>AUTO-DISCOVERY SCAN</span>
       </div>
       <div className="form-group">
-        <label htmlFor="subnetInput">Target Subnet CIDR</label>
+        <label htmlFor="subnetInput">Subnet Target (CIDR)</label>
         <input 
           type="text" 
           id="subnetInput" 
           value={subnet} 
           onChange={handleSubnetChange}
-          placeholder="e.g. 192.168.1.0/24" 
+          placeholder="e.g. 192.168.1.0/29" 
         />
       </div>
       <button 
-        className="btn" 
+        className="btn btn-discovery" 
         id="btnScan" 
         onClick={handleScan}
         disabled={loading || !subnet}
       >
         <Rocket size={16} />
-        {loading ? 'Scanning Subnet...' : 'Scan Network Range'}
+        {loading ? 'Scanning...' : 'Trigger Subnet Discovery'}
       </button>
     </div>
   );

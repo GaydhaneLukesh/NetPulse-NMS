@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.netpulse.nms.controller.DiscoveryControllerTest
 -------------------------------------------------------------------------------
-Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.27 s -- in com.netpulse.nms.controller.DiscoveryControllerTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.41 s -- in com.netpulse.nms.controller.DiscoveryControllerTest

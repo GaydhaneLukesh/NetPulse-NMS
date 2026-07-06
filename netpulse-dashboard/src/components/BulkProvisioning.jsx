@@ -3,24 +3,13 @@ import { ClipboardList, Download, FileText, Zap } from 'lucide-react';
 import { syncFailureInjectionForElements } from '../api/simulatorApi';
 import { CONFIG_SERVICE_URL } from '../config/serviceUrls';
 
-const DEFAULT_CONFIG = JSON.stringify(
-  {
-    hostname: 'edge-router-01',
-    interface: 'ge-0/0/0',
-    description: 'Uplink to core',
-  },
-  null,
-  2,
-);
+const DEFAULT_CONFIG = `ntp server 10.0.0.1
+prefer ntp-server community netpulse R1
+`;
 
-const DEFAULT_ROLLBACK = JSON.stringify(
-  {
-    rollback: 'restore previous interface settings',
-    action: 'revert',
-  },
-  null,
-  2,
-);
+const DEFAULT_ROLLBACK = `no ntp server 10.0.0.1
+no snmp-server community netpulse
+`;
 
 export default function BulkProvisioning({
   selectedIds,
@@ -243,24 +232,23 @@ export default function BulkProvisioning({
   return (
     <div className="glass-panel">
       <div className="panel-title">
-        <span>Bulk Saga Provisioning</span>
-        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          {selectedIds.size} selected
-        </span>
+        <span className="panel-icon">⚡</span>
+        <span>ASYNCHRONOUS BULK PROVISIONING (SAGA)</span>
+        <span className="panel-badge">{selectedIds.size} selected</span>
       </div>
 
       <div className="form-group">
-        <label htmlFor="newConfigText">New Config Payload (JSON/Text)</label>
+        <label htmlFor="newConfigText">Configuration Script (Apply)</label>
         <textarea
           id="newConfigText"
           value={newConfig}
           onChange={handleNewConfigChange}
-          placeholder="Enter configuration payload (JSON or text)"
+          placeholder="Enter configuration payload (text commands)"
         />
       </div>
 
       <div className="form-group">
-        <label htmlFor="rollbackConfigText">Compensating Rollback Config</label>
+        <label htmlFor="rollbackConfigText">Compensating Script (Rollback)</label>
         <textarea
           id="rollbackConfigText"
           value={rollbackConfig}
@@ -271,12 +259,12 @@ export default function BulkProvisioning({
 
       <button
         type="button"
-        className="btn"
+        className="btn btn-config-push"
         onClick={handlePush}
         disabled={loading || selectedIds.size === 0}
       >
         <Zap size={16} />
-        {loading ? 'Dispatching Saga...' : 'Push Config Saga'}
+        {loading ? 'Dispatching...' : 'Initiate Global Config Push'}
       </button>
 
       <div className="quick-actions-row" aria-label="Saga quick actions">

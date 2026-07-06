@@ -90,8 +90,9 @@ export default function NetworkInventory({
     <div className="glass-panel" style={{ flexGrow: 1 }}>
       <div className="panel-title">
         <span>
-          Network Elements Inventory
-          {scanLabel ? ` - ${scanLabel}` : ''}
+          <span className="panel-icon">⋞</span>
+          NETWORK ELEMENT INVENTORY
+          {scanLabel ? ` — ${scanLabel}` : ''}
         </span>
         <button
           type="button"
