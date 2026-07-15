@@ -26,7 +26,14 @@ function getMetricColor(pct, type) {
 }
 
 function MetricBar({ value, type }) {
-  const pct = value ?? 0;
+  if (value === null || value === undefined) {
+    return (
+      <span style={{ color: 'var(--text-muted)', fontSize: '12px', fontWeight: 500 }}>
+        N/A
+      </span>
+    );
+  }
+  const pct = value;
   const color = getMetricColor(pct, type);
   return (
     <div className="metric-pulse">

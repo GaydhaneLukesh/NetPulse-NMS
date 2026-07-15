@@ -94,6 +94,8 @@ public class NetworkProbeService {
         element.setStatus(status);
         element.setSoftwareVersion(resolveSoftwareVersion(finalVendor));
         element.setDiscoveryJob(resolveDiscoveryJob(jobId));
+        element.setCpuUsage((int) (Math.random() * 90) + 10);
+        element.setMemoryUsage((int) (Math.random() * 90) + 10);
 
         if (element.getCreatedAt() == null) {
             element.setCreatedAt(LocalDateTime.now());

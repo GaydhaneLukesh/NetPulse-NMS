@@ -37,7 +37,7 @@ class ScheduledMetricsPollerTest {
                 .vendor(VendorType.CISCO)
                 .build();
 
-        when(repository.findAllByStatus(DeviceStatus.ACTIVE)).thenReturn(List.of(ne));
+        when(repository.findAll()).thenReturn(List.of(ne));
 
         RLock lock = mock(RLock.class);
         when(redissonClient.getLock("lock:device:" + ne.getId())).thenReturn(lock);
@@ -53,8 +53,8 @@ class ScheduledMetricsPollerTest {
         verify(sseEmittersService).broadcast(eq("metrics"), anyString());
         verify(lock).unlock();
 
-        assertThat(ne.getCpuUsage()).isBetween(10, 100);
-        assertThat(ne.getMemoryUsage()).isBetween(10, 100);
+        assertThat(ne.getCpuUsage()).isBetween(10, 99);
+        assertThat(ne.getMemoryUsage()).isBetween(10, 99);
         assertThat(ne.getLastPolledAt()).isNotNull();
     }
 
@@ -73,7 +73,7 @@ class ScheduledMetricsPollerTest {
                 .vendor(VendorType.CISCO)
                 .build();
 
-        when(repository.findAllByStatus(DeviceStatus.ACTIVE)).thenReturn(List.of(ne));
+        when(repository.findAll()).thenReturn(List.of(ne));
 
         RLock lock = mock(RLock.class);
         when(redissonClient.getLock("lock:device:" + ne.getId())).thenReturn(lock);

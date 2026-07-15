@@ -27,12 +27,12 @@ public class ScheduledMetricsPoller {
 
     @Scheduled(cron = "*/15 * * * * *")
     public void pollActiveElements() {
-        List<NetworkElement> elements = repository.findAllByStatus(DeviceStatus.ACTIVE);
+        List<NetworkElement> elements = repository.findAll();
         if (elements.isEmpty()) {
             return;
         }
 
-        log.info("Beginning lock-guarded device metric poll cycle for {} active elements.", elements.size());
+        log.info("Beginning lock-guarded device metric poll cycle for {} elements.", elements.size());
 
         for (NetworkElement ne : elements) {
             RLock lock = redissonClient.getLock("lock:device:" + ne.getId());
@@ -60,9 +60,9 @@ public class ScheduledMetricsPoller {
     }
 
     private void fetchAndSaveMetrics(NetworkElement ne) {
-        // Randomly generate values from 10% to 100% to test high thresholds (>= 85% Memory and >= 90% CPU)
-        int cpuUsage = (int) (Math.random() * 91) + 10;
-        int memoryUsage = (int) (Math.random() * 91) + 10;
+        // Randomly generate values from 10% to 99% to test high thresholds (>= 85% Memory and >= 90% CPU)
+        int cpuUsage = (int) (Math.random() * 90) + 10;
+        int memoryUsage = (int) (Math.random() * 90) + 10;
 
         ne.setCpuUsage(cpuUsage);
         ne.setMemoryUsage(memoryUsage);
@@ -72,7 +72,15 @@ public class ScheduledMetricsPoller {
         log.info("Metrics retrieved and saved for node [{}]: CPU {}% | Memory {}%", ne.getName(), cpuUsage, memoryUsage);
 
         try {
-            String jsonPayload = objectMapper.writeValueAsString(ne);
+            java.util.Map<String, Object> payload = java.util.Map.of(
+                "id", ne.getId().toString(),
+                "name", ne.getName(),
+                "ipAddress", ne.getIpAddress(),
+                "cpuUsage", cpuUsage,
+                "memoryUsage", memoryUsage,
+                "lastPolledAt", ne.getLastPolledAt().toString()
+            );
+            String jsonPayload = objectMapper.writeValueAsString(payload);
             sseEmittersService.broadcast("metrics", "Metrics update: " + jsonPayload);
         } catch (Exception ex) {
             log.error("Failed to serialize metrics update for node [{}]: {}", ne.getName(), ex.getMessage());

@@ -1,5 +1,0 @@
-# Created at 2026-07-15T12:51:16.779
-Boot Manifest-JAR contains absolute paths in classpath 'D:\BrigdeLabz-solutions\NetPulse-NMS\discovery-service\target\test-classes'
-Hint: <argLine>-Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
-'other' has different root
-
