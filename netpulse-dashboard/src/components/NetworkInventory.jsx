@@ -7,11 +7,30 @@ function StatusBadge({ status }) {
   return <span className={`status-badge ${normalized}`}>{status}</span>;
 }
 
-function MetricBar({ value, color }) {
+function getMetricColor(pct, type) {
+  const isCpu = type === 'cpu';
+  const critical = isCpu ? 90 : 85;
+  const warning = isCpu ? 75 : 70;
+  const moderate = 40;
+
+  if (pct >= critical) {
+    return 'var(--color-danger)'; // Red (#f87171)
+  }
+  if (pct >= warning) {
+    return 'var(--color-warning)'; // Yellow/Orange (#fbbf24)
+  }
+  if (pct >= moderate) {
+    return 'var(--color-primary)'; // Blue (#38bdf8)
+  }
+  return 'var(--color-success)'; // Green (#34d399)
+}
+
+function MetricBar({ value, type }) {
   const pct = value ?? 0;
+  const color = getMetricColor(pct, type);
   return (
     <div className="metric-pulse">
-      <span style={{ fontSize: '12px', width: '30px', fontWeight: 500 }}>{pct}%</span>
+      <span style={{ fontSize: '12px', width: '30px', fontWeight: 600, color: color }}>{pct}%</span>
       <div className="metric-bar">
         <div
           className="metric-progress"
@@ -176,10 +195,10 @@ export default function NetworkInventory({
                       <StatusBadge status={dev.status} />
                     </td>
                     <td>
-                      <MetricBar value={dev.cpuUsage} />
+                      <MetricBar value={dev.cpuUsage} type="cpu" />
                     </td>
                     <td>
-                      <MetricBar value={dev.memoryUsage} color="#a855f7" />
+                      <MetricBar value={dev.memoryUsage} type="mem" />
                     </td>
                     <td>
                       <label className="switch">

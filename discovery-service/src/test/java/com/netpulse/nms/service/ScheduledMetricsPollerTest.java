@@ -1,5 +1,6 @@
 package com.netpulse.nms.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.netpulse.nms.entity.NetworkElement;
 import com.netpulse.nms.enums.DeviceStatus;
 import com.netpulse.nms.enums.VendorType;
@@ -26,6 +27,7 @@ class ScheduledMetricsPollerTest {
         RedissonClient redissonClient = mock(RedissonClient.class);
         NetworkElementRepository repository = mock(NetworkElementRepository.class);
         SseEmittersService sseEmittersService = mock(SseEmittersService.class);
+        ObjectMapper objectMapper = mock(ObjectMapper.class);
 
         NetworkElement ne = NetworkElement.builder()
                 .id(UUID.randomUUID())
@@ -41,8 +43,9 @@ class ScheduledMetricsPollerTest {
         when(redissonClient.getLock("lock:device:" + ne.getId())).thenReturn(lock);
         when(lock.tryLock(eq(0L), eq(10L), eq(TimeUnit.SECONDS))).thenReturn(true);
         when(lock.isHeldByCurrentThread()).thenReturn(true);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
-        ScheduledMetricsPoller poller = new ScheduledMetricsPoller(redissonClient, repository, sseEmittersService);
+        ScheduledMetricsPoller poller = new ScheduledMetricsPoller(redissonClient, repository, sseEmittersService, objectMapper);
         poller.pollActiveElements();
 
         verify(lock).tryLock(0, 10, TimeUnit.SECONDS);
@@ -50,8 +53,8 @@ class ScheduledMetricsPollerTest {
         verify(sseEmittersService).broadcast(eq("metrics"), anyString());
         verify(lock).unlock();
 
-        assertThat(ne.getCpuUsage()).isBetween(10, 50);
-        assertThat(ne.getMemoryUsage()).isBetween(40, 70);
+        assertThat(ne.getCpuUsage()).isBetween(10, 100);
+        assertThat(ne.getMemoryUsage()).isBetween(10, 100);
         assertThat(ne.getLastPolledAt()).isNotNull();
     }
 
@@ -60,6 +63,7 @@ class ScheduledMetricsPollerTest {
         RedissonClient redissonClient = mock(RedissonClient.class);
         NetworkElementRepository repository = mock(NetworkElementRepository.class);
         SseEmittersService sseEmittersService = mock(SseEmittersService.class);
+        ObjectMapper objectMapper = mock(ObjectMapper.class);
 
         NetworkElement ne = NetworkElement.builder()
                 .id(UUID.randomUUID())
@@ -75,7 +79,7 @@ class ScheduledMetricsPollerTest {
         when(redissonClient.getLock("lock:device:" + ne.getId())).thenReturn(lock);
         when(lock.tryLock(eq(0L), eq(10L), eq(TimeUnit.SECONDS))).thenReturn(false);
 
-        ScheduledMetricsPoller poller = new ScheduledMetricsPoller(redissonClient, repository, sseEmittersService);
+        ScheduledMetricsPoller poller = new ScheduledMetricsPoller(redissonClient, repository, sseEmittersService, objectMapper);
         poller.pollActiveElements();
 
         verify(lock).tryLock(0, 10, TimeUnit.SECONDS);

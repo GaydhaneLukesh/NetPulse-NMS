@@ -59,6 +59,30 @@ function App() {
       return;
     }
 
+    if (category === 'metrics' && message.startsWith('Metrics update: ')) {
+      try {
+        const payloadStr = message.slice('Metrics update: '.length);
+        const updatedElement = JSON.parse(payloadStr);
+
+        setDevices((prevDevices) =>
+          prevDevices.map((device) => {
+            if (device.id === updatedElement.id || device.ipAddress === updatedElement.ipAddress) {
+              return {
+                ...device,
+                cpuUsage: updatedElement.cpuUsage !== undefined ? updatedElement.cpuUsage : device.cpuUsage,
+                memoryUsage: updatedElement.memoryUsage !== undefined ? updatedElement.memoryUsage : device.memoryUsage,
+                lastPolledAt: updatedElement.lastPolledAt || device.lastPolledAt,
+              };
+            }
+            return device;
+          })
+        );
+      } catch (error) {
+        console.error('Failed to parse metrics payload', error);
+      }
+      return;
+    }
+
     const activeScan = activeScanRef.current;
     if (activeScan && activeScan.status === 'IN_PROGRESS') {
       if (

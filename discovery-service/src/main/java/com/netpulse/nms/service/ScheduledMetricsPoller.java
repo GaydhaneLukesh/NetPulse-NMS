@@ -1,5 +1,6 @@
 package com.netpulse.nms.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.netpulse.nms.entity.NetworkElement;
 import com.netpulse.nms.enums.DeviceStatus;
 import com.netpulse.nms.repository.NetworkElementRepository;
@@ -22,6 +23,7 @@ public class ScheduledMetricsPoller {
     private final RedissonClient redissonClient;
     private final NetworkElementRepository repository;
     private final SseEmittersService sseEmittersService;
+    private final ObjectMapper objectMapper;
 
     @Scheduled(cron = "*/15 * * * * *")
     public void pollActiveElements() {
@@ -58,8 +60,9 @@ public class ScheduledMetricsPoller {
     }
 
     private void fetchAndSaveMetrics(NetworkElement ne) {
-        int cpuUsage = (int) (Math.random() * 40) + 10; // 10% - 50%
-        int memoryUsage = (int) (Math.random() * 30) + 40; // 40% - 70%
+        // Randomly generate values from 10% to 100% to test high thresholds (>= 85% Memory and >= 90% CPU)
+        int cpuUsage = (int) (Math.random() * 91) + 10;
+        int memoryUsage = (int) (Math.random() * 91) + 10;
 
         ne.setCpuUsage(cpuUsage);
         ne.setMemoryUsage(memoryUsage);
@@ -67,6 +70,14 @@ public class ScheduledMetricsPoller {
         repository.save(ne);
 
         log.info("Metrics retrieved and saved for node [{}]: CPU {}% | Memory {}%", ne.getName(), cpuUsage, memoryUsage);
-        sseEmittersService.broadcast("metrics", "Metrics polled for " + ne.getName() + " (" + ne.getIpAddress() + "): CPU " + cpuUsage + "% | Mem " + memoryUsage + "%");
+
+        try {
+            String jsonPayload = objectMapper.writeValueAsString(ne);
+            sseEmittersService.broadcast("metrics", "Metrics update: " + jsonPayload);
+        } catch (Exception ex) {
+            log.error("Failed to serialize metrics update for node [{}]: {}", ne.getName(), ex.getMessage());
+            // Fallback to text broadcast if serialization fails
+            sseEmittersService.broadcast("metrics", "Metrics polled for " + ne.getName() + " (" + ne.getIpAddress() + "): CPU " + cpuUsage + "% | Mem " + memoryUsage + "%");
+        }
     }
 }

@@ -67,9 +67,25 @@ function normalizeNeStatusLog(message) {
   return { category: 'ne-status', message };
 }
 
+function normalizeMetricsLog(message) {
+  if (message.startsWith('Metrics update: ')) {
+    try {
+      const payloadStr = message.slice('Metrics update: '.length);
+      const updatedElement = JSON.parse(payloadStr);
+      return {
+        category: 'metrics',
+        message: `Metrics polled for ${updatedElement.name} (${updatedElement.ipAddress}): CPU ${updatedElement.cpuUsage}% | Mem ${updatedElement.memoryUsage}%`,
+      };
+    } catch (e) {
+      // fallback
+    }
+  }
+  return { category: 'metrics', message };
+}
+
 export function useLiveEvents({ onEvent } = {}) {
   const [logs, setLogs] = useState([
-    { id: crypto.randomUUID(), time: new Date(), category: 'system', message: 'Initializing console listener...' },
+    { id: crypto.randomUUID(), time: new Date(), category: 'system', message: 'Initializing console ledger...' },
   ]);
   const [connected, setConnected] = useState(false);
   const onEventRef = useRef(onEvent);
@@ -116,6 +132,8 @@ export function useLiveEvents({ onEvent } = {}) {
         normalized = normalizeSagaLog(message);
       } else if (category === 'ne-status') {
         normalized = normalizeNeStatusLog(message);
+      } else if (category === 'metrics') {
+        normalized = normalizeMetricsLog(message);
       } else {
         normalized = { category, message };
       }
